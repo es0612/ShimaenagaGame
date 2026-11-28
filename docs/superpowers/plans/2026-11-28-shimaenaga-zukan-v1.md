@@ -1,6 +1,8 @@
 # しぐさ図鑑 v1 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **ステータス: 7 タスクとも完了（2026-11-28、PR #3 でマージ。TestFlight 1.0 (2) で配信）。** 実装中の判断と最終レビューの結果は PR #3 の本文とコメントにある。
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** 木の実となでるで「なかよし」が貯まり、新しいしぐさが 1 日の上限つきで出て図鑑に載る v1 を作り、ビルド 2 として TestFlight に届ける。
 
@@ -78,7 +80,7 @@ cd ShimaenagaPetGame && xcodebuild test -project ShimaenagaPetGame.xcodeproj -sc
   - `public enum Interaction: Sendable { case berry, pet, poke }` と `public var nakayoshiPoints: Int`
   - `public struct DayStamp: Codable, Comparable, Hashable, Sendable { public let year, month, day: Int; public init(date: Date, calendar: Calendar) }`
 
-- [ ] **Step 1: `feat/zukan-v1` にいることを確かめ、旧ファイルを消す**
+- [x] **Step 1: `feat/zukan-v1` にいることを確かめ、旧ファイルを消す**
 
 ```bash
 git branch --show-current   # feat/zukan-v1
@@ -86,7 +88,7 @@ git rm ShimaenagaGameCore/Sources/ShimaenagaGameCore/{GameLogic,GrowthRules,Grow
        ShimaenagaGameCore/Tests/ShimaenagaGameCoreTests/{GameLogicTests,GrowthRulesTests,ShimaenagaPetTests}.swift
 ```
 
-- [ ] **Step 2: 失敗するテストを書く**
+- [x] **Step 2: 失敗するテストを書く**
 
 ```swift
 @Test func eightShigusaInUnlockOrder() {
@@ -102,15 +104,15 @@ git rm ShimaenagaGameCore/Sources/ShimaenagaGameCore/{GameLogic,GrowthRules,Grow
 @Test func dayStampOrdersByDate()      // (2026,11,30) < (2026,12,1)、(2026,12,31) < (2027,1,1)
 ```
 
-- [ ] **Step 3: Core テストを実行し、コンパイルエラーで落ちることを確かめる**
+- [x] **Step 3: Core テストを実行し、コンパイルエラーで落ちることを確かめる**
 
-- [ ] **Step 4: `Shigusa.swift` と `DayStamp.swift` を実装する**（`DayStamp` の比較は (year, month, day) のタプル比較）
+- [x] **Step 4: `Shigusa.swift` と `DayStamp.swift` を実装する**（`DayStamp` の比較は (year, month, day) のタプル比較）
 
-- [ ] **Step 5: Core テストを実行し、すべて通ることを確かめる**
+- [x] **Step 5: Core テストを実行し、すべて通ることを確かめる**
 
-- [ ] **Step 6: アプリのビルドが通ることを確かめる**（旧型をアプリが使っていないこと。`xcodebuild build ... -destination 'generic/platform=iOS Simulator'` が `BUILD SUCCEEDED`）
+- [x] **Step 6: アプリのビルドが通ることを確かめる**（旧型をアプリが使っていないこと。`xcodebuild build ... -destination 'generic/platform=iOS Simulator'` が `BUILD SUCCEEDED`）
 
-- [ ] **Step 7: Commit** `feat(core): 旧ルールを消し、しぐさと日付の型を追加`
+- [x] **Step 7: Commit** `feat(core): 旧ルールを消し、しぐさと日付の型を追加`
 
 ### Task 2: なかよしと 1 日の上限の判定（`ZukanState.record`）
 
@@ -140,7 +142,7 @@ git rm ShimaenagaGameCore/Sources/ShimaenagaGameCore/{GameLogic,GrowthRules,Grow
 6. 上限に達していて、`!saidSeeYouTomorrowToday` かつ今日のなかよしが「またあしたね」の値以上なら、フラグを立てて `.seeYouTomorrow`。
 7. それ以外は `.none`。
 
-- [ ] **Step 1: 失敗するテストを書く**（calendar は "Asia/Tokyo"、日付は `Date` を固定で作るヘルパー `at(_ y:_ m:_ d:_ h:_ min:)`）
+- [x] **Step 1: 失敗するテストを書く**（calendar は "Asia/Tokyo"、日付は `Date` を固定で作るヘルパー `at(_ y:_ m:_ d:_ h:_ min:)`）
 
 ```swift
 @Test func firstShigusaAfterTwoBerries()      // 初日 berry×2 → 2 回目が .newShigusa(.preen, isLast: false)
@@ -156,10 +158,10 @@ git rm ShimaenagaGameCore/Sources/ShimaenagaGameCore/{GameLogic,GrowthRules,Grow
 @Test func afterCompleteNoMoreEvents()        // そろった後の berry×100 → すべて .none、totalNakayoshi は増える
 ```
 
-- [ ] **Step 2: Core テストを実行し、落ちることを確かめる**
-- [ ] **Step 3: `ZukanRules` と `ZukanState` を上の値と順序で実装する**
-- [ ] **Step 4: Core テストを実行し、すべて通ることを確かめる**
-- [ ] **Step 5: Commit** `feat(core): なかよしと 1 日の上限の判定`
+- [x] **Step 2: Core テストを実行し、落ちることを確かめる**
+- [x] **Step 3: `ZukanRules` と `ZukanState` を上の値と順序で実装する**
+- [x] **Step 4: Core テストを実行し、すべて通ることを確かめる**
+- [x] **Step 5: Commit** `feat(core): なかよしと 1 日の上限の判定`
 
 ### Task 3: 保存（`ZukanStore`）
 
@@ -173,7 +175,7 @@ git rm ShimaenagaGameCore/Sources/ShimaenagaGameCore/{GameLogic,GrowthRules,Grow
   - `defaultFileURL()` は Application Support の `zukan.json`（ディレクトリがなければ作る）
   - `save` は `.atomic` で書く。`load` はファイルがない・デコードできないとき `ZukanState.initial`
 
-- [ ] **Step 1: 失敗するテストを書く**（一時ディレクトリを使う）
+- [x] **Step 1: 失敗するテストを書く**（一時ディレクトリを使う）
 
 ```swift
 @Test func roundTrip()               // 3 つ集めた状態を save → load で == になる
@@ -181,10 +183,10 @@ git rm ShimaenagaGameCore/Sources/ShimaenagaGameCore/{GameLogic,GrowthRules,Grow
 @Test func corruptFileLoadsInitial() // "not json" を書いたファイル → .initial
 ```
 
-- [ ] **Step 2: Core テストを実行し、落ちることを確かめる**
-- [ ] **Step 3: 実装する**（`JSONEncoder`/`JSONDecoder` を使う。日付型は持たないので戦略の指定は不要）
-- [ ] **Step 4: Core テストを実行し、すべて通ることを確かめる**
-- [ ] **Step 5: Commit** `feat(core): 図鑑の進み具合を JSON で保存`
+- [x] **Step 2: Core テストを実行し、落ちることを確かめる**
+- [x] **Step 3: 実装する**（`JSONEncoder`/`JSONDecoder` を使う。日付型は持たないので戦略の指定は不要）
+- [x] **Step 4: Core テストを実行し、すべて通ることを確かめる**
+- [x] **Step 5: Commit** `feat(core): 図鑑の進み具合を JSON で保存`
 
 ### Task 4: アプリの `ZukanModel` と SwiftData の撤去
 
@@ -201,7 +203,7 @@ git rm ShimaenagaGameCore/Sources/ShimaenagaGameCore/{GameLogic,GrowthRules,Grow
   - `@MainActor @Observable final class ZukanModel` — `init(store: ZukanStore, now: @escaping () -> Date = Date.init, calendar: Calendar = .current)`、`private(set) var state: ZukanState`、`private(set) var newlyUnlocked: Set<Shigusa>`（保存しない。図鑑を開いたら空）、`func perform(_ interaction: Interaction)`、`func requestReplay(_ shigusa: Shigusa)`、`func nextPerformance() -> Performance?`（待ち行列の先頭を取り出す）、`func markZukanSeen()`
   - `perform` は `state.record` → 結果を待ち行列に積む → すぐ `store.save`。保存に失敗しても例外を外に出さず、遊びを続ける（`print` でログのみ）
 
-- [ ] **Step 1: 失敗するテストを書く**（一時ファイルの `ZukanStore`、`now` は固定の日時を返す）
+- [x] **Step 1: 失敗するテストを書く**（一時ファイルの `ZukanStore`、`now` は固定の日時を返す）
 
 ```swift
 @Test func berryTwiceQueuesNewPreen()   // perform(.berry)×2 → nextPerformance() == .shigusa(.preen, isNew: true)、newlyUnlocked == [.preen]
@@ -211,10 +213,10 @@ git rm ShimaenagaGameCore/Sources/ShimaenagaGameCore/{GameLogic,GrowthRules,Grow
 @Test func markZukanSeenClearsNew()     // markZukanSeen() → newlyUnlocked が空
 ```
 
-- [ ] **Step 2: アプリテストを実行し、落ちることを確かめる**
-- [ ] **Step 3: `ZukanModel` を実装し、`ShimaenagaPetGameApp` から SwiftData を外す**（App は `ZukanStore(fileURL: (try? ZukanStore.defaultFileURL()) ?? FileManager.default.temporaryDirectory.appending(path: "zukan.json"))` で model を作る）
-- [ ] **Step 4: アプリテストを実行し、すべて通ることを確かめる**（`CorePackageTests` も通ること）
-- [ ] **Step 5: Commit** `feat(app): ZukanModel を追加し SwiftData のひな形を外す`
+- [x] **Step 2: アプリテストを実行し、落ちることを確かめる**
+- [x] **Step 3: `ZukanModel` を実装し、`ShimaenagaPetGameApp` から SwiftData を外す**（App は `ZukanStore(fileURL: (try? ZukanStore.defaultFileURL()) ?? FileManager.default.temporaryDirectory.appending(path: "zukan.json"))` で model を作る）
+- [x] **Step 4: アプリテストを実行し、すべて通ることを確かめる**（`CorePackageTests` も通ること）
+- [x] **Step 5: Commit** `feat(app): ZukanModel を追加し SwiftData のひな形を外す`
 
 ### Task 5: ホーム画面と鳥の動き
 
@@ -233,10 +235,10 @@ git rm ShimaenagaGameCore/Sources/ShimaenagaGameCore/{GameLogic,GrowthRules,Grow
 - `.shigusa(s, isNew: true)` → そのしぐさを演じ、図鑑ボタンを跳ねさせる（`newlyUnlocked` が空でない間は光らせる）。`.seeYouTomorrow` → あくび→うとうと
 - 8 個のしぐさそれぞれに 2〜3 秒の動きを付ける（中身は作る人に任せる）
 
-- [ ] **Step 1: 実装する**
-- [ ] **Step 2: アプリテストとビルドが通ることを確かめる**
-- [ ] **Step 3: シミュレータで起動し、ホーム画面のスクリーンショットを撮って鳥・雪・図鑑ボタンが出ていることを見る**（`ios-simulator-app-verification` スキル。タップはできないので、操作の確認は Task 7 の実機で行う）
-- [ ] **Step 4: Commit** `feat(app): ホーム画面と鳥のしぐさ`
+- [x] **Step 1: 実装する**
+- [x] **Step 2: アプリテストとビルドが通ることを確かめる**
+- [x] **Step 3: シミュレータで起動し、ホーム画面のスクリーンショットを撮って鳥・雪・図鑑ボタンが出ていることを見る**（`ios-simulator-app-verification` スキル。タップはできないので、操作の確認は Task 7 の実機で行う）
+- [x] **Step 4: Commit** `feat(app): ホーム画面と鳥のしぐさ`
 
 ### Task 6: 図鑑画面
 
@@ -254,10 +256,10 @@ git rm ShimaenagaGameCore/Sources/ShimaenagaGameCore/{GameLogic,GrowthRules,Grow
 - 集めたマスをタップ → `requestReplay(s)` → 閉じる（ホームで演じる）
 - `isComplete` のとき、開くたびにハートが舞うお祝いを出す
 
-- [ ] **Step 1: 実装する**
-- [ ] **Step 2: アプリテストとビルドが通ることを確かめる**
-- [ ] **Step 3: シミュレータで確認する**: 保存ファイルに 3 つ集めた状態の JSON を `simctl` で置き、図鑑を開いた状態を出すため、Debug ビルドだけ起動引数 `-openZukan` で最初から図鑑を開く（`#if DEBUG`）。スクリーンショットで ●●●○○○○○ と 3 マスの絵・5 つの「？」を見る
-- [ ] **Step 4: Commit** `feat(app): しぐさ図鑑の画面`
+- [x] **Step 1: 実装する**
+- [x] **Step 2: アプリテストとビルドが通ることを確かめる**
+- [x] **Step 3: シミュレータで確認する**: 保存ファイルに 3 つ集めた状態の JSON を `simctl` で置き、図鑑を開いた状態を出すため、Debug ビルドだけ起動引数 `-openZukan` で最初から図鑑を開く（`#if DEBUG`）。スクリーンショットで ●●●○○○○○ と 3 マスの絵・5 つの「？」を見る
+- [x] **Step 4: Commit** `feat(app): しぐさ図鑑の画面`
 
 ### Task 7: 配信用の設定を持ってきて、ビルド 2 を TestFlight へ
 
@@ -265,12 +267,12 @@ git rm ShimaenagaGameCore/Sources/ShimaenagaGameCore/{GameLogic,GrowthRules,Grow
 - Add（spike から）: `ShimaenagaPetGame/ShimaenagaPetGame/Assets.xcassets/AppIcon.appiconset/AppIcon.png`, `Contents.json`
 - Modify: `ShimaenagaPetGame/ShimaenagaPetGame.xcodeproj/project.pbxproj`（アプリターゲットの Debug/Release に `INFOPLIST_KEY_CFBundleDisplayName = "ふわふわシマエナガ";` と `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;`。`CURRENT_PROJECT_VERSION = 1;` をすべて `2` に）
 
-- [ ] **Step 1: アイコンを持ってくる** `git checkout spike/touch-toy -- ShimaenagaPetGame/ShimaenagaPetGame/Assets.xcassets/AppIcon.appiconset/`
-- [ ] **Step 2: pbxproj を編集し、`git diff | cat -e` で意図した行だけが変わったことを見る**（spike の差分 `git diff main spike/touch-toy -- '*.pbxproj'` と同じ 4 行＋ビルド番号）
-- [ ] **Step 3: Core テスト・アプリテストを実行し、すべて通ることを確かめる**
-- [ ] **Step 4: Commit** `chore: 配信用の表示名・アイコン・ビルド 2`
-- [ ] **Step 5: push して PR を作る**（本文は `Refs`。受け入れは実機で確かめるため `Closes` は書かない）
-- [ ] **Step 6: archive してアップロードする**（オーナーの OK を得てから。ビルド 1 と同じ手順）
+- [x] **Step 1: アイコンを持ってくる** `git checkout spike/touch-toy -- ShimaenagaPetGame/ShimaenagaPetGame/Assets.xcassets/AppIcon.appiconset/`
+- [x] **Step 2: pbxproj を編集し、`git diff | cat -e` で意図した行だけが変わったことを見る**（spike の差分 `git diff main spike/touch-toy -- '*.pbxproj'` と同じ 4 行＋ビルド番号）
+- [x] **Step 3: Core テスト・アプリテストを実行し、すべて通ることを確かめる**
+- [x] **Step 4: Commit** `chore: 配信用の表示名・アイコン・ビルド 2`
+- [x] **Step 5: push して PR を作る**（本文は `Refs`。受け入れは実機で確かめるため `Closes` は書かない）
+- [x] **Step 6: archive してアップロードする**（オーナーの OK を得てから。ビルド 1 と同じ手順）
 
 ```bash
 SP=<scratchpad>
@@ -283,4 +285,4 @@ xcodebuild -exportArchive -archivePath "$SP/Shimaenaga.xcarchive" -exportOptions
 
 Expected: `** EXPORT SUCCEEDED **`。ASC の TestFlight でビルド 1.0 (2) が「処理中」→「テスト中」になり、内部グループ「shinya」に自動配信される（Chrome で確認）。
 
-- [ ] **Step 7: 実機の確認を 3 つに分ける**（`ios-device-check` スキル）。Claude が回すもの（起動・見た目・図鑑の表示）と、オーナーに渡すもの（鳴き声・子どもの反応）を分け、オーナーへはスマホで答えられるチェック表 1 枚にする。物差し 3 つ（3 分以上・翌日に自分から・図鑑を自分から開いたか）の 1 週間の記録のお願いもここに入れる
+- [x] **Step 7: 実機の確認を 3 つに分ける**（`ios-device-check` スキル）。Claude が回すもの（起動・見た目・図鑑の表示）と、オーナーに渡すもの（鳴き声・子どもの反応）を分け、オーナーへはスマホで答えられるチェック表 1 枚にする。物差し 3 つ（3 分以上・翌日に自分から・図鑑を自分から開いたか）の 1 週間の記録のお願いもここに入れる
