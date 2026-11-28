@@ -36,48 +36,48 @@ struct ZukanStateTests {
     @Test("初日の上限は 2 つ")
     func firstDayLimitIsTwo() {
         var state = ZukanState.initial
-        let first12 = repeatRecord(&state, .berry, times: 12, at: at(2026, 12, 1))
-        #expect(newShigusa(in: first12) == [.preen, .nap])
-        #expect(first12.last == .newShigusa(.nap, isLast: false))
-        let next10 = repeatRecord(&state, .berry, times: 10, at: at(2026, 12, 1))
-        #expect(newShigusa(in: next10).isEmpty)
-        #expect(next10.last == .seeYouTomorrow)
+        let first22 = repeatRecord(&state, .berry, times: 22, at: at(2026, 12, 1))
+        #expect(newShigusa(in: first22) == [.preen, .nap])
+        #expect(first22.last == .newShigusa(.nap, isLast: false))  // 22 個目で 66
+        let next20 = repeatRecord(&state, .berry, times: 20, at: at(2026, 12, 1))
+        #expect(newShigusa(in: next20).isEmpty)
+        #expect(next20.last == .seeYouTomorrow)  // 42 個目で 126
     }
 
     @Test("上限のあと、またあしたねは 1 日 1 回だけ")
     func seeYouTomorrowOnceAfterLimit() {
         var state = ZukanState.initial
-        let events = repeatRecord(&state, .berry, times: 22, at: at(2026, 12, 1))
+        let events = repeatRecord(&state, .berry, times: 42, at: at(2026, 12, 1))
         #expect(events.filter { $0 == .seeYouTomorrow }.count == 1)
-        #expect(events[21] == .seeYouTomorrow)  // 22 個目で今日のなかよしが 66
+        #expect(events[41] == .seeYouTomorrow)  // 42 個目で今日のなかよしが 126
         let after = repeatRecord(&state, .berry, times: 30, at: at(2026, 12, 1))
         #expect(after.allSatisfy { $0 == .none })
     }
 
-    @Test("2 日目は、その日のなかよし 30 で出る（持ち越しなし）")
-    func secondDayNeedsThirtyTodayPoints() {
+    @Test("2 日目は、その日のなかよし 60 で出る（持ち越しなし）")
+    func secondDayNeedsSixtyTodayPoints() {
         var state = ZukanState.initial
-        repeatRecord(&state, .berry, times: 40, at: at(2026, 12, 1))
-        let nine = repeatRecord(&state, .berry, times: 9, at: at(2026, 12, 2))
-        #expect(nine.allSatisfy { $0 == .none })
-        let tenth = state.record(.berry, at: at(2026, 12, 2), calendar: calendar)
-        #expect(tenth == .newShigusa(.snowPlay, isLast: false))
+        repeatRecord(&state, .berry, times: 80, at: at(2026, 12, 1))
+        let nineteen = repeatRecord(&state, .berry, times: 19, at: at(2026, 12, 2))
+        #expect(nineteen.allSatisfy { $0 == .none })
+        let twentieth = state.record(.berry, at: at(2026, 12, 2), calendar: calendar)
+        #expect(twentieth == .newShigusa(.snowPlay, isLast: false))
     }
 
     @Test("2 日目の上限は 1 つ")
     func secondDayLimitIsOne() {
         var state = ZukanState.initial
-        repeatRecord(&state, .berry, times: 12, at: at(2026, 12, 1))
-        let events = repeatRecord(&state, .berry, times: 20, at: at(2026, 12, 2))
+        repeatRecord(&state, .berry, times: 22, at: at(2026, 12, 1))
+        let events = repeatRecord(&state, .berry, times: 40, at: at(2026, 12, 2))
         #expect(newShigusa(in: events) == [.snowPlay])
     }
 
     @Test("地方時の 0:00 で新しい日になる")
     func rollsOverAtLocalMidnight() {
         var state = ZukanState.initial
-        let evening = repeatRecord(&state, .berry, times: 12, at: at(2026, 12, 1, 23, 59))
+        let evening = repeatRecord(&state, .berry, times: 22, at: at(2026, 12, 1, 23, 59))
         #expect(newShigusa(in: evening) == [.preen, .nap])
-        let midnight = repeatRecord(&state, .berry, times: 10, at: at(2026, 12, 2, 0, 0))
+        let midnight = repeatRecord(&state, .berry, times: 20, at: at(2026, 12, 2, 0, 0))
         #expect(newShigusa(in: midnight) == [.snowPlay])
         #expect(state.unlocked == [.preen, .nap, .snowPlay])
     }
@@ -85,8 +85,8 @@ struct ZukanStateTests {
     @Test("時計が過去に戻っても、上限は復活せず、集めたものも消えない")
     func clockMovedBackKeepsCounters() {
         var state = ZukanState.initial
-        repeatRecord(&state, .berry, times: 12, at: at(2026, 12, 1))
-        repeatRecord(&state, .berry, times: 10, at: at(2026, 12, 2))
+        repeatRecord(&state, .berry, times: 22, at: at(2026, 12, 1))
+        repeatRecord(&state, .berry, times: 20, at: at(2026, 12, 2))
         #expect(state.unlocked.count == 3)
         let todayBefore = state.todayNakayoshi
         let back = repeatRecord(&state, .berry, times: 20, at: at(2026, 12, 1))
@@ -123,13 +123,13 @@ struct ZukanStateTests {
     @Test("7 日目の 1 つ目が 8 個目（最後）")
     func eighthIsLast() {
         var state = ZukanState.initial
-        repeatRecord(&state, .berry, times: 12, at: at(2026, 12, 1))
+        repeatRecord(&state, .berry, times: 22, at: at(2026, 12, 1))
         for day in 2...6 {
-            repeatRecord(&state, .berry, times: 10, at: at(2026, 12, day))
+            repeatRecord(&state, .berry, times: 20, at: at(2026, 12, day))
         }
         #expect(state.unlocked.count == 7)
         #expect(!state.isComplete)
-        let events = repeatRecord(&state, .berry, times: 10, at: at(2026, 12, 7))
+        let events = repeatRecord(&state, .berry, times: 20, at: at(2026, 12, 7))
         #expect(events.last == .newShigusa(.callFriend, isLast: true))
         #expect(state.isComplete)
         #expect(state.unlocked == Shigusa.allCases)
@@ -138,9 +138,9 @@ struct ZukanStateTests {
     @Test("そろった後もなかよしは増え、イベントは出ない")
     func afterCompleteNoMoreEvents() {
         var state = ZukanState.initial
-        repeatRecord(&state, .berry, times: 12, at: at(2026, 12, 1))
+        repeatRecord(&state, .berry, times: 22, at: at(2026, 12, 1))
         for day in 2...7 {
-            repeatRecord(&state, .berry, times: 10, at: at(2026, 12, day))
+            repeatRecord(&state, .berry, times: 20, at: at(2026, 12, day))
         }
         #expect(state.isComplete)
         let before = state.totalNakayoshi

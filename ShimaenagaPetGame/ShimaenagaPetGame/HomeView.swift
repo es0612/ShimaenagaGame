@@ -478,7 +478,7 @@ struct HomeView: View {
 
     private func hopToward(x targetX: CGFloat) async {
         let side: CGFloat = targetX >= centerX + birdX ? 1 : -1
-        let target = targetX - centerX - side * birdSize * 0.42
+        let target = BirdLayout.clampedBirdX(targetX - centerX - side * birdSize * 0.42, width: canvas.width, birdSize: birdSize)
         facing = side
         let distance = target - birdX
         let hops = max(1, Int(abs(distance) / (birdSize * 0.35)))
