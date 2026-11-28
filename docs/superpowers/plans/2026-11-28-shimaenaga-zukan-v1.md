@@ -126,9 +126,10 @@ git rm ShimaenagaGameCore/Sources/ShimaenagaGameCore/{GameLogic,GrowthRules,Grow
   - `public struct ZukanState: Codable, Equatable, Sendable` — `totalNakayoshi: Int`, `todayNakayoshi: Int`, `unlocked: [Shigusa]`, `firstPlayDay: DayStamp?`, `currentDay: DayStamp?`, `unlockedToday: Int`, `saidSeeYouTomorrowToday: Bool`, `static let initial`, `var isComplete: Bool`, `mutating func record(_ interaction: Interaction, at now: Date, calendar: Calendar) -> ZukanEvent`
 
 **値（設計書 §7 の「初回 1 分以内・以降 1〜2 分」から決めた）:**
-- 初日: 1 つ目は今日のなかよし 6（木の実 2 個）、2 つ目は 36。上限 2。
-- 2 日目以降: 1 つ目は 30（木の実 10 個ほど・約 1 分）。上限 1。
-- 「またあしたね」: 上限まで出たあと、今日のなかよしが `threshold(unlockIndexToday: 上限, ...)`（初日 66・以降 60）に届いた操作で 1 回だけ出す。
+- 初日: 1 つ目は今日のなかよし 6（木の実 2 個）、2 つ目は 66。上限 2。
+- 2 日目以降: 1 つ目は 60（木の実 20 個・約 1 分）。上限 1。
+- 「またあしたね」: 上限まで出たあと、今日のなかよしが `threshold(unlockIndexToday: 上限, ...)`（初日 126・以降 120）に届いた操作で 1 回だけ出す。
+- 2026-11-28 実装後の最終レビューで変更: 当初は段の幅 30 としていたが、木の実 1 個は約 2.5 秒で 30 は約 30 秒にしかならず設計書 §7（1〜2 分）に届かないため 60 にした。下のテストの個数も 60 に合わせて実装済み（`ZukanStateTests.swift` が正）。
 
 **`record` の順序:**
 1. `today = DayStamp(date: now, calendar:)`。`firstPlayDay` が nil なら today を入れる。
