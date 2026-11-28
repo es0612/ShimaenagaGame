@@ -26,7 +26,7 @@ struct ShimaenagaPetGameApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            SpikeToyView() // SPIKE: 捨てる前提の試作。元は ContentView()
         }
         .modelContainer(sharedModelContainer)
     }
