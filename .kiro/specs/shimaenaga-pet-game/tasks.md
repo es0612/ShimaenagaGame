@@ -1,3 +1,5 @@
+> **旧計画（2025-08）**。最新は `docs/superpowers/specs/2026-11-28-shimaenaga-zukan-design.md`。この文書は記録として残しており、今の作業の根拠にはしない。
+
 # Implementation Plan
 
 - [x] 1. プロジェクト基盤とSPMパッケージ構造の設定
