@@ -1,0 +1,113 @@
+name: Unit Tests
+
+# PR ごとにユニットテストを GitHub Actions（macOS）で回す。
+#   1. Core テスト: ShimaenagaGameCore の `swift test`（ルール・日付・保存）
+#   2. アプリテスト: ShimaenagaPetGame の `xcodebuild test`（UI テストは除く）
+# 夜間の自動実装タスクは、このジョブ `test` が緑であることをマージ条件にする（#6）。
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Core tests
+        working-directory: ShimaenagaGameCore
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee "$RUNNER_TEMP/core-test.log"
+
+      # 同名シミュレータが複数あると name= 指定は曖昧になるため UDID で指定する
+      - name: Pick iPhone simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          for runtime, items in sorted(devices.items(), reverse=True):
+              if "iOS" not in runtime:
+                  continue
+              for d in items:
+                  if d["name"].startswith("iPhone"):
+                      print(d["udid"]); sys.exit(0)
+          sys.exit("no iPhone simulator found")
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices available | grep "$UDID"
+
+      - name: App tests
+        working-directory: ShimaenagaPetGame
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project ShimaenagaPetGame.xcodeproj \
+            -scheme ShimaenagaPetGame \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -skip-testing:ShimaenagaPetGameUITests \
+            -resultBundlePath "$RUNNER_TEMP/AppTests.xcresult" \
+            CODE_SIGNING_ALLOWED=NO \
+            | tail -n 200
+
+      # 「pass」の表示だけでなく実行件数も見られるように、両方の件数と失敗をサマリに出す。
+      # どちらかの件数が取れない・0 件のときは失敗にする（サマリが空のまま緑になるのを防ぐ）
+      - name: Summarize results
+        if: always()
+        run: |
+          CORE_LOG="$RUNNER_TEMP/core-test.log"
+          CORE_RESULT=""
+          [ -f "$CORE_LOG" ] && CORE_RESULT=$(grep -E "Test run with [0-9]+ tests?" "$CORE_LOG" | tail -n 1 || true)
+          APP_RESULT=""
+          if [ -d "$RUNNER_TEMP/AppTests.xcresult" ]; then
+            APP_RESULT=$(xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/AppTests.xcresult" | python3 -c '
+          import json, sys
+          s = json.load(sys.stdin)
+          print("result=%s passed=%s failed=%s skipped=%s" % (s["result"], s["passedTests"], s["failedTests"], s["skippedTests"]))
+          for f in s.get("testFailures", []):
+              print("FAIL", f["testIdentifierString"], f["failureText"][:300])
+          ' || true)
+          fi
+          {
+            echo "### Core テスト（ShimaenagaGameCore・Swift Testing）"
+            echo '```'
+            echo "${CORE_RESULT:-Swift Testing の結果行が見つかりません}"
+            [ -f "$CORE_LOG" ] && { grep -E "✘ Test .* (failed|recorded an issue)|error:" "$CORE_LOG" | head -n 30 || true; }
+            echo '```'
+            echo "### アプリテスト（ShimaenagaPetGame）"
+            echo '```'
+            echo "${APP_RESULT:-結果がありません（ビルドかテストの前に失敗）}"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          CORE_COUNT=$(echo "$CORE_RESULT" | sed -nE 's/.*Test run with ([0-9]+) tests?.*/\1/p')
+          APP_COUNT=$(echo "$APP_RESULT" | sed -nE 's/.*passed=([0-9]+).*/\1/p' | head -n 1)
+          if [ -z "$CORE_COUNT" ] || [ "$CORE_COUNT" -eq 0 ]; then
+            echo "::error::Core テストが 1 件も実行されていません"; exit 1
+          fi
+          if [ -z "$APP_COUNT" ] || [ "$APP_COUNT" -eq 0 ]; then
+            echo "::error::アプリテストが 1 件も通っていません"; exit 1
+          fi
+
+      - name: Upload xcresult
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AppTests.xcresult
+          path: ${{ runner.temp }}/AppTests.xcresult
+          retention-days: 7
