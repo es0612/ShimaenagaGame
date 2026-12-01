@@ -9,6 +9,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: test-${{ github.ref }}
   cancel-in-progress: true
@@ -63,35 +66,43 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             | tail -n 200
 
-      # 「pass」の表示だけでなく実行件数も見られるように、両方の件数と失敗をサマリに出す
+      # 「pass」の表示だけでなく実行件数も見られるように、両方の件数と失敗をサマリに出す。
+      # どちらかの件数が取れない・0 件のときは失敗にする（サマリが空のまま緑になるのを防ぐ）
       - name: Summarize results
         if: always()
         run: |
-          {
-            echo "### Core テスト（ShimaenagaGameCore）"
-            echo '```'
-            if [ -f "$RUNNER_TEMP/core-test.log" ]; then
-              grep -E "Test run with [0-9]+ tests?" "$RUNNER_TEMP/core-test.log" | tail -n 1 || echo "Swift Testing の結果行が見つかりません"
-              grep -E "✘ Test .* failed|error:" "$RUNNER_TEMP/core-test.log" | head -n 30 || true
-            else
-              echo "ログがありません"
-            fi
-            echo '```'
-            echo "### アプリテスト（ShimaenagaPetGame）"
-            echo '```'
-            if [ -d "$RUNNER_TEMP/AppTests.xcresult" ]; then
-              xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/AppTests.xcresult" | python3 -c '
+          CORE_LOG="$RUNNER_TEMP/core-test.log"
+          CORE_RESULT=""
+          [ -f "$CORE_LOG" ] && CORE_RESULT=$(grep -E "Test run with [0-9]+ tests?" "$CORE_LOG" | tail -n 1 || true)
+          APP_RESULT=""
+          if [ -d "$RUNNER_TEMP/AppTests.xcresult" ]; then
+            APP_RESULT=$(xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/AppTests.xcresult" | python3 -c '
           import json, sys
           s = json.load(sys.stdin)
           print("result=%s passed=%s failed=%s skipped=%s" % (s["result"], s["passedTests"], s["failedTests"], s["skippedTests"]))
           for f in s.get("testFailures", []):
               print("FAIL", f["testIdentifierString"], f["failureText"][:300])
-          '
-            else
-              echo "結果がありません（ビルド前に失敗）"
-            fi
+          ' || true)
+          fi
+          {
+            echo "### Core テスト（ShimaenagaGameCore・Swift Testing）"
+            echo '```'
+            echo "${CORE_RESULT:-Swift Testing の結果行が見つかりません}"
+            [ -f "$CORE_LOG" ] && { grep -E "✘ Test .* (failed|recorded an issue)|error:" "$CORE_LOG" | head -n 30 || true; }
+            echo '```'
+            echo "### アプリテスト（ShimaenagaPetGame）"
+            echo '```'
+            echo "${APP_RESULT:-結果がありません（ビルドかテストの前に失敗）}"
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+          CORE_COUNT=$(echo "$CORE_RESULT" | sed -nE 's/.*Test run with ([0-9]+) tests?.*/\1/p')
+          APP_COUNT=$(echo "$APP_RESULT" | sed -nE 's/.*passed=([0-9]+).*/\1/p' | head -n 1)
+          if [ -z "$CORE_COUNT" ] || [ "$CORE_COUNT" -eq 0 ]; then
+            echo "::error::Core テストが 1 件も実行されていません"; exit 1
+          fi
+          if [ -z "$APP_COUNT" ] || [ "$APP_COUNT" -eq 0 ]; then
+            echo "::error::アプリテストが 1 件も通っていません"; exit 1
+          fi
 
       - name: Upload xcresult
         if: failure()
