@@ -56,7 +56,11 @@ public struct ZukanState: Codable, Equatable, Sendable {
             guard todayNakayoshi >= ZukanRules.threshold(unlockIndexToday: unlockedToday, isFirstDay: isFirstDay) else {
                 return .none
             }
-            let next = Shigusa.allCases[unlocked.count]
+            // 「allCases のうち、まだ集めていない最初のもの」。集めたものが allCases の先頭からの並びでなくても
+            // （後の版でしぐさを途中に足す・並べ替えるなど）、同じしぐさを 2 回出さない（#8）。
+            guard let next = Shigusa.allCases.first(where: { !unlocked.contains($0) }) else {
+                return .none
+            }
             unlocked.append(next)
             unlockedToday += 1
             return .newShigusa(next, isLast: isComplete)

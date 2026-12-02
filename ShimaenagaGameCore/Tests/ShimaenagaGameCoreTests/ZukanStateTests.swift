@@ -135,6 +135,23 @@ struct ZukanStateTests {
         #expect(state.unlocked == Shigusa.allCases)
     }
 
+    @Test("集めたものが allCases の先頭からの並びでなくても、まだ無い最初のしぐさが出て、同じものは出ない (#8)")
+    func nextShigusaSkipsAlreadyUnlocked() {
+        // 以前の選び方（allCases[unlocked.count]）だと、ここで 2 番目の snowPlay をもう一度出していた
+        var state = ZukanState.initial
+        state.unlocked = [.preen, .snowPlay]
+        state.firstPlayDay = DayStamp(year: 2026, month: 11, day: 30)
+        state.currentDay = DayStamp(year: 2026, month: 11, day: 30)
+        let firstDay = repeatRecord(&state, .berry, times: 20, at: at(2026, 12, 1))
+        #expect(newShigusa(in: firstDay) == [.nap])
+        for day in 2...6 {
+            repeatRecord(&state, .berry, times: 20, at: at(2026, 12, day))
+        }
+        #expect(state.unlocked == [.preen, .snowPlay, .nap, .hideBerry, .puffUp, .spin, .sing, .callFriend])
+        #expect(Set(state.unlocked).count == state.unlocked.count)
+        #expect(state.isComplete)
+    }
+
     @Test("そろった後もなかよしは増え、イベントは出ない")
     func afterCompleteNoMoreEvents() {
         var state = ZukanState.initial
