@@ -446,7 +446,7 @@ struct FoodShelf: View {
         let tile = ShelfLayout.tileSize(forWidth: width)
         let slots = slots
         VStack(alignment: .leading, spacing: ShelfLayout.spacing + 2) {
-            ForEach(ShelfLayout.rows(count: slots.count), id: \.self) { row in
+            ForEach(ShelfLayout.rows(count: slots.count), id: \.lowerBound) { row in
                 HStack(spacing: ShelfLayout.spacing) {
                     ForEach(row, id: \.self) { index in
                         slotView(slots[index], tile: tile)
