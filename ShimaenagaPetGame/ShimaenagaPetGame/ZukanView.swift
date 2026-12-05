@@ -19,6 +19,8 @@ struct ZukanView: View {
     @State private var celebrationHearts: [CelebrationHeart] = []
     /// まだのマスをタップした回数（揺らすきっかけ。数そのものに意味はない）
     @State private var shakes: [Shigusa: Int] = [:]
+    /// 遊びの記録の書き出し先。丸の列を 3 秒長押しすると入り、共有シートが出る（nil のあいだは出さない）
+    @State private var exportURL: URL?
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 14), count: 4)
     private let paper = Color(red: 0.99, green: 0.97, blue: 0.93)
@@ -69,6 +71,16 @@ struct ZukanView: View {
             if model.state.isComplete { celebrate() }
         }
         .onDisappear { PlayLog.zukan("close") }
+        .sheet(isPresented: Binding(get: { exportURL != nil }, set: { if !$0 { exportURL = nil } })) {
+            if let exportURL { ActivityView(items: [exportURL]) }
+        }
+    }
+
+    /// 保護者向けの隠し操作。記録のファイルがまだ無いとき（起動直後など）は何も出さない
+    private func exportPlayRecord() {
+        guard let url = (try? PlayRecordStore.defaultFileURL()).flatMap({ PlayRecordStore(fileURL: $0).exportURL() }) else { return }
+        PlayLog.zukan("export")
+        exportURL = url
     }
 
     /// 初めてあげた数を丸 12 個で出す（●=あげた、○=まだ）。iPhone SE の幅（中身 335pt）でも 1 列に入る大きさ
@@ -81,8 +93,11 @@ struct ZukanView: View {
                     .frame(width: 20, height: 20)
             }
         }
+        .contentShape(Rectangle())
+        .onLongPressGesture(minimumDuration: 3) { exportPlayRecord() }
         .accessibilityElement()
         .accessibilityLabel("\(model.state.tasted.count) / \(Shigusa.allCases.count)")
+        .accessibilityIdentifier("progressDots")
     }
 
     /// 食べ物 1 つのマス。3 つの状態:
