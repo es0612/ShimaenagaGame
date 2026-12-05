@@ -14,6 +14,8 @@ final class ChirpPlayer {
         case happy
         case song
         case sleepy
+        /// しゃっくりの「ひっく」（短く高い 1 音）
+        case hiccup
     }
 
     private var players: [AVAudioPlayer] = []
@@ -37,6 +39,7 @@ final class ChirpPlayer {
         case .happy: [(3000, 3900), (3400, 4400), (3800, 4800)]
         case .song: [(2800, 3600), (3600, 3200), (3200, 4200), (4200, 3800), (3000, 4600)]
         case .sleepy: [(2600, 2000)]
+        case .hiccup: [(4600, 5600)]
         }
     }
 
