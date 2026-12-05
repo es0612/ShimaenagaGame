@@ -228,9 +228,12 @@ struct ZukanStoreTests {
         #expect(tasted.allSatisfy { !v1Items.contains($0) })
         #expect(play.state.fed == Shigusa.allCases)
 
-        // そろった次の日は、新しい食べ物も「またあしたね」も出ない
+        // そろった次の日は、新しい食べ物も「またあしたね」も出ない。
+        // 「またあしたね」の段（その日 120）に届くよう、先に木の実を 10 個あげておく（合計 129）
+        let extra = (0..<10).flatMap { _ in play.give(.berry, day: day + 1) }
         let after = try play.playDayAfterComplete(day: day + 1)
-        let afterEvents = after.berries + after.foods
+        #expect(play.state.todayNakayoshi >= ZukanRules.threshold(unlockIndexToday: 1, isFirstDay: false))
+        let afterEvents = extra + after.berries + after.foods
         #expect(!afterEvents.contains { if case .newFood = $0 { true } else { false } })
         #expect(!afterEvents.contains(.seeYouTomorrow))
         #expect(play.state.isComplete)
