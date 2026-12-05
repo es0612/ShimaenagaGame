@@ -19,8 +19,8 @@ struct ShimaenagaPetGameApp: App {
     )
 
     @Environment(\.scenePhase) private var scenePhase
-    /// 前面になった時刻（背面に回ったときの「何秒遊んだか」用）
-    @State private var foregroundSince: Date?
+    /// 前面になってから背面に回るまでの 1 回（背面に回ったときの「何秒遊んだか」用）
+    @State private var session = ForegroundSession()
 
     var body: some Scene {
         WindowGroup {
@@ -30,14 +30,12 @@ struct ShimaenagaPetGameApp: App {
         .onChange(of: scenePhase, initial: true) { _, phase in
             switch phase {
             case .active:
-                guard foregroundSince == nil else { return }
+                guard session.becameActive() else { return }
                 model.startForeground()
-                foregroundSince = Date()
                 PlayLog.foreground()
             case .background:
-                guard let since = foregroundSince else { return }
-                PlayLog.background(model.tally, seconds: Int(Date().timeIntervalSince(since)))
-                foregroundSince = nil
+                guard let seconds = session.enteredBackground() else { return }
+                PlayLog.background(model.tally, seconds: seconds)
             default:
                 break
             }
