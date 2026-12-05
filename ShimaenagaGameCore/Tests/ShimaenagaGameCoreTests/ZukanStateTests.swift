@@ -101,6 +101,17 @@ struct ZukanStateTests {
         #expect(back.filter { $0 == .seeYouTomorrow }.count <= 1)
         #expect(state.unlocked.count == 3)
         #expect(state.todayNakayoshi == todayBefore + 60)
+
+        // 本当の次の日（これまでで一番新しい 12/2 の翌日）まで進めると、その日の数は数え直し、次の食べ物が 1 つ出る
+        let nineteen = repeatRecord(&state, .berry, times: 19, at: at(2026, 12, 3))
+        #expect(nineteen.isEmpty)
+        let twentieth = state.record(.berry, at: at(2026, 12, 3), calendar: calendar)
+        #expect(twentieth == [.newFood(.hideBerry)])
+        #expect(state.unlocked == [.preen, .nap, .snowPlay, .hideBerry])
+        #expect(state.currentDay == DayStamp(year: 2026, month: 12, day: 3))
+        #expect(state.todayNakayoshi == 60)
+        #expect(state.unlockedToday == 1)
+        #expect(!state.saidSeeYouTomorrowToday)
     }
 
     @Test("つつくでは、なかよしは増えない")
@@ -229,6 +240,9 @@ struct ZukanStateTests {
         #expect(!state.isComplete)
         let events = repeatRecord(&state, .berry, times: 20, at: at(2026, 12, 1))
         #expect(events == [.newFood(.stretch)])
+        // v1 の 8 つは「あげた」として固定され、9 個目だけが「まだ」
+        #expect(state.fed == Array(Shigusa.allCases.prefix(8)))
+        #expect(state.untasted == [.stretch])
     }
 
     @Test("12 個の食べ物を毎日 1 つずつ出してあげると、11 日目に棚がいっぱいになり、12 個目をあげてそろう")
@@ -245,6 +259,13 @@ struct ZukanStateTests {
         let last = try play.tasteRemaining(day: 11)
         #expect(last == [.firstTaste(.hiccup, isLast: true)])
         #expect(play.state.isComplete)
+        // firstTaste はちょうど 12 回。11 回目までは isLast なし、12 回目だけ isLast
+        let tastes = play.events.compactMap { event -> (Shigusa, Bool)? in
+            if case let .firstTaste(shigusa, isLast) = event { (shigusa, isLast) } else { nil }
+        }
+        #expect(tastes.count == 12)
+        #expect(tastes.prefix(11).allSatisfy { !$0.1 })
+        #expect(tastes.last.map { $0 == (.hiccup, true) } == true)
         let foods = newFoods(in: play.events)
         #expect(Set(foods).count == foods.count)
         #expect(foods.count == 12)
@@ -283,5 +304,16 @@ struct ZukanStateTests {
         #expect(newFoods(in: back).isEmpty)
         #expect(state.fed == fedBefore)
         #expect(state.unlocked == unlockedBefore)
+
+        // 本当の次の日（12/3）まで進めると、その日の数は数え直し、次の食べ物が 1 つだけ出る。前にあげたものは残る
+        let nineteen = repeatRecord(&state, .berry, times: 19, at: at(2026, 12, 3))
+        #expect(nineteen.isEmpty)
+        let twentieth = state.record(.berry, at: at(2026, 12, 3), calendar: calendar)
+        #expect(twentieth == [.newFood(.hideBerry)])
+        #expect(state.fed == [.preen])
+        #expect(state.unlocked == unlockedBefore + [.hideBerry])
+        #expect(state.todayNakayoshi == 60)
+        #expect(state.unlockedToday == 1)
+        #expect(!state.saidSeeYouTomorrowToday)
     }
 }

@@ -193,6 +193,49 @@ struct ZukanStoreTests {
         #expect(saved.events == plain.events)
     }
 
+    @Test("v1 のファイルから、毎日 保存して読み戻しながら 12 個そろえる（2 周目: v1 の人の続き）")
+    func v1FileDailySaveLoadUntilComplete() throws {
+        let url = try writeFile(Self.v1ThreeUnlocked)
+        let carry: (ZukanState) throws -> ZukanState = { state in
+            try ZukanStore(fileURL: url).save(state)
+            return ZukanStore(fileURL: url).load()
+        }
+        let v1Items: [Shigusa] = [.preen, .nap, .snowPlay]
+        var play = TwelveFoodsPlay(state: ZukanStore(fileURL: url).load(), betweenDays: carry)
+        #expect(play.state.fed == nil)
+
+        // 12/1 から毎日遊ぶ（v1 の最後の日は 11/29）。毎朝 v1 の 3 つもあげて、初めて扱いにならないことを見る
+        var day = 0
+        while !play.events.contains(.firstTaste(.hiccup, isLast: true)) {
+            day += 1
+            try #require(day <= 20)
+            for item in v1Items {
+                #expect(play.give(.food(item), day: day).isEmpty)
+            }
+            try play.playDay(day)
+            // 最初の新しい食べ物のあとは、fed が v1 の 3 つから始まる
+            #expect(play.state.fed.map { Array($0.prefix(3)) } == v1Items)
+        }
+        // 棚は 1 日 1 つずつ 9 日でいっぱいになり、10 日目に 12 個目をあげてそろう
+        #expect(day == 10)
+        #expect(play.state.isComplete)
+
+        let foods = play.events.compactMap { if case let .newFood(s) = $0 { s } else { nil } }
+        #expect(Set(foods).count == foods.count)
+        #expect(foods == Array(Shigusa.allCases.dropFirst(3)))
+        let tasted = play.events.compactMap { if case let .firstTaste(s, _) = $0 { s } else { nil } }
+        #expect(tasted == Array(Shigusa.allCases.dropFirst(3)))
+        #expect(tasted.allSatisfy { !v1Items.contains($0) })
+        #expect(play.state.fed == Shigusa.allCases)
+
+        // そろった次の日は、新しい食べ物も「またあしたね」も出ない
+        let after = try play.playDayAfterComplete(day: day + 1)
+        let afterEvents = after.berries + after.foods
+        #expect(!afterEvents.contains { if case .newFood = $0 { true } else { false } })
+        #expect(!afterEvents.contains(.seeYouTomorrow))
+        #expect(play.state.isComplete)
+    }
+
     // MARK: - 読めないファイルの退避 (#8)
 
     @Test("読めないファイルは日時つきの名前で残し、最初の状態で始める。その後の保存でも消えない")
