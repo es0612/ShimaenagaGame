@@ -236,6 +236,60 @@ struct ZukanStoreTests {
         #expect(play.state.isComplete)
     }
 
+    // MARK: - v1 のファイルの控え（ビルド 1.0 (2) に戻したときに図鑑を戻せるように）
+
+    private func v1BackupURL(for url: URL) -> URL {
+        url.deletingLastPathComponent().appending(path: "zukan.v1-backup.json")
+    }
+
+    @Test("v1 のファイルを初めて読んだとき、同じ中身の控えを zukan.v1-backup.json に残す")
+    func v1FileIsBackedUpOnFirstLoad() throws {
+        let url = try writeFile(Self.v1ThreeUnlocked)
+        let state = ZukanStore(fileURL: url).load()
+        #expect(state.unlocked == [.preen, .nap, .snowPlay])
+        #expect(try Data(contentsOf: v1BackupURL(for: url)) == Data(Self.v1ThreeUnlocked.utf8))
+        // 元のファイルはそのまま
+        #expect(try Data(contentsOf: url) == Data(Self.v1ThreeUnlocked.utf8))
+    }
+
+    @Test("控えは一度作ったら上書きしない（v1 の形のまま別の中身になっても、v2 になっても）")
+    func v1BackupIsNeverOverwritten() throws {
+        let url = try writeFile(Self.v1ThreeUnlocked)
+        let original = Data(Self.v1ThreeUnlocked.utf8)
+        let store = ZukanStore(fileURL: url)
+        var state = store.load()
+
+        // 2 回目: まだ v1 の形（fed なし）で、中身だけ違うファイル
+        state.totalNakayoshi += 9
+        state.todayNakayoshi += 9
+        try store.save(state)
+        #expect(try Data(contentsOf: url) != original)
+        #expect(ZukanStore(fileURL: url).load() == state)
+        #expect(try Data(contentsOf: v1BackupURL(for: url)) == original)
+
+        // 3 回目: 新しい食べ物が出て v2 の形（fed あり）になったファイル
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+        let nextDay = calendar.date(from: DateComponents(year: 2026, month: 11, day: 30, hour: 10))!
+        (0..<20).forEach { _ in state.record(.berry, at: nextDay, calendar: calendar) }
+        #expect(state.fed != nil)
+        try store.save(state)
+        #expect(ZukanStore(fileURL: url).load() == state)
+        #expect(try Data(contentsOf: v1BackupURL(for: url)) == original)
+    }
+
+    @Test("ファイルが無いとき・v2 のファイルのときは、控えを作らない")
+    func noV1BackupWithoutV1File() throws {
+        let missing = temporaryFileURL()
+        try FileManager.default.createDirectory(at: missing.deletingLastPathComponent(), withIntermediateDirectories: true)
+        #expect(ZukanStore(fileURL: missing).load() == .initial)
+        #expect(!FileManager.default.fileExists(atPath: v1BackupURL(for: missing).path(percentEncoded: false)))
+
+        let v2 = try writeFile(Self.v2FiveUnlockedFourFed)
+        #expect(ZukanStore(fileURL: v2).load() == v2ExpectedState())
+        #expect(!FileManager.default.fileExists(atPath: v1BackupURL(for: v2).path(percentEncoded: false)))
+    }
+
     // MARK: - 読めないファイルの退避 (#8)
 
     @Test("読めないファイルは日時つきの名前で残し、最初の状態で始める。その後の保存でも消えない")

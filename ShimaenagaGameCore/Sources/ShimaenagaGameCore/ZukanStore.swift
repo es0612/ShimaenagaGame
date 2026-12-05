@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import OSLog
 
 /// 図鑑の進み具合を JSON ファイル 1 つに読み書きする。
 public struct ZukanStore: Sendable {
@@ -16,6 +17,8 @@ public struct ZukanStore: Sendable {
     /// ファイルがない・読めない・壊れているときは最初の状態を返す（落とさない）。
     /// 中身があるのにデコードできないときは、元のファイルを `zukan.unreadable-<日時>.json` に名前を変えて
     /// 残してから最初の状態を返す。次の保存で集めた図鑑を上書きして消さないため（#8）。
+    /// v1 の形（`fed` が無い）で何か集めてあるファイルは、初めて読んだときに 1 回だけ `zukan.v1-backup.json` に控える。
+    /// ビルド 1.0 (2) は v2 で足した食べ物を読めず図鑑を最初からにするので、戻したときに控えから戻せるようにする。
     public func load() -> ZukanState {
         load(now: Date())
     }
@@ -27,6 +30,10 @@ public struct ZukanStore: Sendable {
         guard let state = try? JSONDecoder().decode(ZukanState.self, from: data) else {
             moveUnreadableFileAside(now: now)
             return .initial
+        }
+        // 何も集めていない v1 のファイルは、守るものが無いので控えない。
+        if state.fed == nil, !state.unlocked.isEmpty {
+            backUpV1FileOnce(data)
         }
         return state
     }
@@ -53,6 +60,22 @@ public struct ZukanStore: Sendable {
         }
         try? FileManager.default.moveItem(at: fileURL, to: destination)
     }
+
+    /// 同じフォルダの `<名前>.v1-backup.json` に、読んだ中身をそのまま書く。もうあれば何もしない（上書きしない）。
+    /// 書けなくても読み込みは止めない（ログに残すだけ）。
+    private func backUpV1FileOnce(_ data: Data) {
+        let baseName = fileURL.deletingPathExtension().lastPathComponent
+        let backup = fileURL.deletingLastPathComponent().appending(path: "\(baseName).v1-backup.json")
+        guard !FileManager.default.fileExists(atPath: backup.path(percentEncoded: false)) else { return }
+        do {
+            try data.write(to: backup, options: .withoutOverwriting)
+            Self.logger.notice("v1 backup saved")
+        } catch {
+            Self.logger.error("v1 backup failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    private static let logger = Logger(subsystem: "com.asapapalab.ShimaenagaPetGame", category: "store")
 
     /// Application Support の `zukan.json`。ディレクトリがなければ作る。
     public static func defaultFileURL() throws -> URL {
