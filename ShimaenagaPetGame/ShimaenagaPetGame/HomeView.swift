@@ -98,7 +98,7 @@ struct HomeView: View {
         ZStack {
             background
                 .contentShape(Rectangle())
-                .onTapGesture { location in drop(atX: location.x) }
+                .onTapGesture { location in drop(selection, atX: location.x) }
 
             if let friendsX {
                 HStack(spacing: 18) {
@@ -257,11 +257,11 @@ struct HomeView: View {
         drainPerformances()
     }
 
-    /// 雪や空をタップ: 棚で選んでいる食べ物が落ちてきて、ぴょんぴょん近づいて食べる。食べた瞬間に +3
-    private func drop(atX x: CGFloat) {
+    /// 雪や空をタップ: 棚で選んでいる食べ物（`item`）が落ちてきて、ぴょんぴょん近づいて食べる。食べた瞬間に +3。
+    /// `item` はタップした時の選択で、落ちる間に選び直しても変わらない
+    private func drop(_ item: ShelfItem, atX x: CGFloat) {
         guard berry == nil, !isBusy else { return }
         isEating = true
-        let item = selection
         fallingItem = item
         let clampedX = max(40, min(canvas.width - 40, x))
         berry = CGPoint(x: clampedX, y: -30)

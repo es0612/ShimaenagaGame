@@ -459,14 +459,19 @@ struct FoodShelf: View {
         .padding(.horizontal, ShelfLayout.horizontalPadding)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: 20)
-                .fill(Color(red: 0.95, green: 0.90, blue: 0.82).opacity(0.92))
-                .shadow(color: .black.opacity(0.08), radius: 4, y: -1)
-        )
         // すき間や空いたところのタップも棚で受け止め、雪のタップ（食べ物を落とす）に抜けないようにする
         .contentShape(Rectangle())
         .onTapGesture {}
+        // 棚の板は画面の下の端まで伸ばし、ホームインジケーターの帯のタップも受け止める
+        // （XCUITest で、棚の下の帯のタップで食べ物が落ちるのを見つけた）
+        .background(
+            UnevenRoundedRectangle(topLeadingRadius: 20, topTrailingRadius: 20)
+                .fill(Color(red: 0.95, green: 0.90, blue: 0.82).opacity(0.92))
+                .shadow(color: .black.opacity(0.08), radius: 4, y: -1)
+                .contentShape(Rectangle())
+                .onTapGesture {}
+                .ignoresSafeArea(edges: .bottom)
+        )
     }
 
     @ViewBuilder
