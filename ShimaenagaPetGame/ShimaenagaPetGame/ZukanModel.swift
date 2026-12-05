@@ -73,6 +73,15 @@ final class ZukanModel {
         queue.append(.shigusa(shigusa, isNew: false))
     }
 
+    /// 棚に出たが、「棚に出た」の演出をまだ待っている食べ物。
+    /// ホームの棚はこれを隠しておき、演出の番が来たときに見せる（先に黙って並ばないように）。
+    var pendingNewFoods: [Shigusa] {
+        queue.compactMap { performance -> Shigusa? in
+            guard case let .newFood(shigusa) = performance else { return nil }
+            return shigusa
+        }
+    }
+
     /// 次に演じるものを取り出す。なければ nil。
     func nextPerformance() -> Performance? {
         queue.isEmpty ? nil : queue.removeFirst()

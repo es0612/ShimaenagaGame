@@ -54,6 +54,19 @@ struct ZukanModelTests {
         #expect(model.newlyUnlocked == [.preen])
     }
 
+    @Test("棚に出た食べ物は、その演出を取り出すまで pendingNewFoods に入っている")
+    func pendingNewFoodsUntilPerformed() throws {
+        let model = makeModel(store: try makeStore())
+        model.perform(.berry)
+        #expect(model.pendingNewFoods == [])
+        model.perform(.berry)
+        // 状態はもう棚に出ているが、ホームはこの間は棚に見せない
+        #expect(model.state.unlocked == [.preen])
+        #expect(model.pendingNewFoods == [.preen])
+        #expect(model.nextPerformance() == .newFood(.preen))
+        #expect(model.pendingNewFoods == [])
+    }
+
     @Test("2 回目からは同じしぐさが isNew なしで出る")
     func secondFoodRepeatsShigusa() throws {
         let model = makeModel(store: try makeStore())
