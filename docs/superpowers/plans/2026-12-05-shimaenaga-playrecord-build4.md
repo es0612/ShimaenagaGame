@@ -1,6 +1,6 @@
 # ビルド 4 遊びの記録 Implementation Plan
 
-> **ステータス: in-progress（2026-12-05 Task 1〜5 を実装しビルド 4 に上げた。実機チェック・PR・TestFlight はこれから）**
+> **ステータス: validating（2026-12-06 Task 1〜6 Step 5 まで済み: 実機チェック・PR #14 マージ・1.0 (4) を TestFlight にアップロード〔`Upload succeeded`。ASC の処理は未確認〕・Issue #5 にコメント。残りは Step 7 のオーナーの書き出しと、1 行目での引き継ぎの確認）**
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
