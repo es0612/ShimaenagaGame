@@ -232,36 +232,28 @@ struct ZukanStateTests {
     }
 
     @Test("12 個の食べ物を毎日 1 つずつ出してあげると、11 日目に棚がいっぱいになり、12 個目をあげてそろう")
-    func twelveFoodsUntilComplete() {
-        var state = ZukanState.initial
-        var all: [ZukanEvent] = []
-        func feedAll(day: Int) {
-            while let next = state.untasted.first {
-                all += state.record(.food(next), at: at(2026, 12, day), calendar: calendar)
-            }
-        }
+    func twelveFoodsUntilComplete() throws {
+        // 遊び方は ZukanStoreTests（毎日 保存して読み戻す）と共通
+        var play = TwelveFoodsPlay()
         for day in 1...11 {
-            feedAll(day: day)
-            all += repeatRecord(&state, .berry, times: 50, at: at(2026, 12, day))
-            #expect(state.unlocked.count == min(day + 1, 12))
+            try play.playDay(day)
+            #expect(play.state.unlocked.count == min(day + 1, 12))
         }
-        #expect(state.isShelfFull)
-        #expect(!state.isComplete)
-        #expect(state.untasted == [.hiccup])
-        let last = state.record(.food(.hiccup), at: at(2026, 12, 11), calendar: calendar)
+        #expect(play.state.isShelfFull)
+        #expect(!play.state.isComplete)
+        #expect(play.state.untasted == [.hiccup])
+        let last = try play.tasteRemaining(day: 11)
         #expect(last == [.firstTaste(.hiccup, isLast: true)])
-        #expect(state.isComplete)
-        let foods = newFoods(in: all)
+        #expect(play.state.isComplete)
+        let foods = newFoods(in: play.events)
         #expect(Set(foods).count == foods.count)
         #expect(foods.count == 12)
         // そろった後の 1 日も確かめる（イベントは出ず、なかよしだけ増える）
-        let total = state.totalNakayoshi
-        let nextDay = at(2026, 12, 12)
-        let berries = repeatRecord(&state, .berry, times: 30, at: nextDay)
-        let foodsAgain = repeatRecord(&state, .food(.preen), times: 3, at: nextDay)
+        let total = play.state.totalNakayoshi
+        let (berries, foodsAgain) = try play.playDayAfterComplete(day: 12)
         #expect(berries.isEmpty && foodsAgain.isEmpty)
-        #expect(state.isComplete)
-        #expect(state.totalNakayoshi == total + 99)
+        #expect(play.state.isComplete)
+        #expect(play.state.totalNakayoshi == total + 99)
     }
 
     @Test("そろった後は、別の日も含め、なかよしは増えるがイベントは出ない")

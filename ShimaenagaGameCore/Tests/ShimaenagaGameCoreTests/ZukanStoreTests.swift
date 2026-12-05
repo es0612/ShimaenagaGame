@@ -88,6 +88,111 @@ struct ZukanStoreTests {
             == ["zukan.json"])
     }
 
+    // MARK: - v2 の保存形式 (fed)
+
+    /// v2 の形式（fed のキーあり）を文字列で固定する。5 つ集めて、4 つ食べた状態。
+    private static let v2FiveUnlockedFourFed = """
+        {"totalNakayoshi":400,"todayNakayoshi":60,"unlocked":["preen","nap","snowPlay","hideBerry","puffUp"],\
+        "fed":["preen","nap","snowPlay","hideBerry"],\
+        "firstPlayDay":{"year":2026,"month":11,"day":28},"currentDay":{"year":2026,"month":12,"day":8},\
+        "unlockedToday":1,"saidSeeYouTomorrowToday":false}
+        """
+
+    private func v2ExpectedState() -> ZukanState {
+        var state = ZukanState.initial
+        state.totalNakayoshi = 400
+        state.todayNakayoshi = 60
+        state.unlocked = [.preen, .nap, .snowPlay, .hideBerry, .puffUp]
+        state.fed = [.preen, .nap, .snowPlay, .hideBerry]
+        state.firstPlayDay = DayStamp(year: 2026, month: 11, day: 28)
+        state.currentDay = DayStamp(year: 2026, month: 12, day: 8)
+        state.unlockedToday = 1
+        state.saidSeeYouTomorrowToday = false
+        return state
+    }
+
+    /// JSON の文字列をファイルに書いて、そのファイルの URL を返す。
+    private func writeFile(_ json: String) throws -> URL {
+        let url = temporaryFileURL()
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(json.utf8).write(to: url)
+        return url
+    }
+
+    @Test("v2 の形式（fed あり）を読める")
+    func loadsV2Format() throws {
+        let state = ZukanStore(fileURL: try writeFile(Self.v2FiveUnlockedFourFed)).load()
+        #expect(state.unlocked.count == 5)
+        #expect(state.fed?.count == 4)
+        #expect(state.untasted == [.puffUp])
+        #expect(state == v2ExpectedState())
+    }
+
+    @Test("v2 の書き出しは、手書きの固定 JSON と同じ内容になる")
+    func v2EncodeMatchesFixture() throws {
+        let written = try JSONEncoder().encode(v2ExpectedState())
+        let writtenObject = try JSONSerialization.jsonObject(with: written) as? NSDictionary
+        let fixtureObject = try JSONSerialization.jsonObject(with: Data(Self.v2FiveUnlockedFourFed.utf8)) as? NSDictionary
+        #expect(writtenObject != nil)
+        #expect(writtenObject == fixtureObject)
+    }
+
+    @Test("v1 のファイルを読んで、そのまま保存しても、fed のキーは書かれない")
+    func v1FileHasNoFedKeyAfterSave() throws {
+        let url = try writeFile(Self.v1ThreeUnlocked)
+        let store = ZukanStore(fileURL: url)
+        try store.save(store.load())
+        let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+        let keys = try #require(object).keys
+        #expect(!keys.contains("fed"))
+        #expect(keys.contains("unlocked"))
+    }
+
+    @Test("v1 のファイルから新しい食べ物が出ると、fed に今までの 3 つが入って保存される")
+    func v1FileThenNewFoodSavesFed() throws {
+        let url = try writeFile(Self.v1ThreeUnlocked)
+        let store = ZukanStore(fileURL: url)
+        var state = store.load()
+        #expect(state.fed == nil)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+        let nextDay = calendar.date(from: DateComponents(year: 2026, month: 11, day: 30, hour: 10))!
+        let events = (0..<20).flatMap { _ in state.record(.berry, at: nextDay, calendar: calendar) }
+        #expect(events.count == 1)
+        try store.save(state)
+
+        let reloaded = ZukanStore(fileURL: url).load()
+        #expect(reloaded.fed == [.preen, .nap, .snowPlay])
+        #expect(reloaded.unlocked.count == 4)
+        #expect(reloaded == state)
+    }
+
+    @Test("毎日 保存して読み戻しながら 12 個そろえても、保存なしと同じ結果になる")
+    func dailySaveLoadUntilComplete() throws {
+        let url = temporaryFileURL()
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // 1 日が終わるたびに保存し、新しい ZukanStore で読み戻してから続ける
+        let carry: (ZukanState) throws -> ZukanState = { state in
+            try ZukanStore(fileURL: url).save(state)
+            return ZukanStore(fileURL: url).load()
+        }
+
+        var plain = TwelveFoodsPlay()
+        var saved = TwelveFoodsPlay(betweenDays: carry)
+        for day in 1...11 {
+            try plain.playDay(day)
+            try saved.playDay(day)
+            #expect(saved.state == plain.state)
+        }
+        #expect(try saved.tasteRemaining(day: 11) == plain.tasteRemaining(day: 11))
+        #expect(saved.state.isComplete)
+        let plainAfter = try plain.playDayAfterComplete(day: 12)
+        let savedAfter = try saved.playDayAfterComplete(day: 12)
+        #expect(savedAfter.berries == plainAfter.berries && savedAfter.foods == plainAfter.foods)
+        #expect(saved.state == plain.state)
+        #expect(saved.events == plain.events)
+    }
+
     // MARK: - 読めないファイルの退避 (#8)
 
     @Test("読めないファイルは日時つきの名前で残し、最初の状態で始める。その後の保存でも消えない")
