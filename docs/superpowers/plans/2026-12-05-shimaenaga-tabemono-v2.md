@@ -22,7 +22,7 @@
 - 保存の形: `unlocked` のキー名と値の形を変えない。足すのは省略可能な `fed` だけ。`ZukanStoreTests` の `v1ThreeUnlocked`・`v1WithoutDays` の JSON と、`loadsV1Format`・`loadsV1FormatWithoutDays` は**消さず書き換えず**通す。
 - 「集めた」（図鑑の丸・お祝い・`isComplete`）は**初めてあげた数**で数える。図鑑のタップは再生だけで、なかよし・初めて・ログの「あげた回数」に数えない。
 - ログは `Logger` の `notice`（保存の失敗だけ `error`）。補間する値はすべて `privacy: .public`（子どもの声・名前・写真は扱わない。もともと無い）。1 回ずつのタップは出さない。
-- コミット前に Core テスト・アプリテストを通す。ドキュメントは日本語。stage はパス指定。
+- コミット前に Core テスト・アプリテストを通す。**例外: Task 1・2 は Core だけを変え、アプリはコンパイルが通らない状態でコミットする**（`record` の戻り値と `Shigusa` の 4 組が、アプリの `ZukanModel` と 3 か所の `switch shigusa`〔`HomeView.swift:313`、`ZukanView.swift:161・170`〕に効くため）。Task 3 でアプリをつなぎ直し、以後は両方を通す。ドキュメントは日本語。stage はパス指定。
 - 作業ブランチ `feat/tabemono-v2`（`docs/v2-tabemono-design` から切る。設計書とこの計画のコミットを含む）。
 
 ## Review Focus
@@ -116,6 +116,7 @@ private static let v2FiveUnlockedFourFed = """
     "unlockedToday":1,"saidSeeYouTomorrowToday":false}
     """
 @Test func loadsV2Format()                  // 上の JSON → unlocked 5 つ、fed 4 つ、untasted == [.puffUp]
+@Test func v2EncodeMatchesFixture()         // 同じ値を JSONEncoder で書き、JSONSerialization で辞書にしたものが、上の JSON の辞書と ==（NSDictionary で比べる）。手書きの JSON が本物の書き出しとずれていないことを確かめる
 @Test func v1FileHasNoFedKeyAfterSave()     // v1 の JSON を load → そのまま save → 書いた JSON に "fed" のキーが無い（nil は書かない）
 @Test func v1FileThenNewFoodSavesFed()      // v1ThreeUnlocked を load → 翌日 berry×20 → save → load で fed == [.preen, .nap, .snowPlay]、unlocked.count == 4
 @Test func dailySaveLoadUntilComplete()     // Task 1 の twelveFoodsUntilComplete と同じ遊び方を、毎日 save → 新しい ZukanStore で load してから続ける。結果が保存なしのときと == になる
@@ -133,9 +134,9 @@ private static let v2FiveUnlockedFourFed = """
 **Interfaces:**
 - Consumes: Task 1 の `ZukanEvent`、`Interaction.food`、`ZukanState.tasted`
 - Produces:
-  - `enum Performance: Equatable { case shigusa(Shigusa, isNew: Bool); case newFood(Shigusa); case seeYouTomorrow }`
+  - `enum Performance: Equatable { case shigusa(Shigusa, isNew: Bool); case newFood(Shigusa); case seeYouTomorrow; case allTasted }`（`allTasted` は 12 個目を初めてあげたときのお祝い。設計書 §3.2「最後の 1 つを初めてあげたときに、お祝いを出す」）
   - `newlyUnlocked: Set<Shigusa>` は「初めてあげて図鑑に載り、まだ図鑑を開いていないもの」の意味にする（`.firstTaste` で入れる）
-  - `perform(_:)` の変換: `.firstTaste(s, _)` → `.shigusa(s, isNew: true)`、`.newFood(s)` → `.newFood(s)`、`.seeYouTomorrow` → `.seeYouTomorrow`。加えて、`.food(s)` で `s` が操作の前から `tasted` にあったとき、先頭に `.shigusa(s, isNew: false)` を積む（2 回目からも同じしぐさ）
+  - `perform(_:)` の変換: `.firstTaste(s, isLast)` → `.shigusa(s, isNew: true)`、`isLast` なら続けて `.allTasted`、`.newFood(s)` → `.newFood(s)`、`.seeYouTomorrow` → `.seeYouTomorrow`。加えて、`.food(s)` で `s` が操作の前から `tasted` にあったとき、先頭に `.shigusa(s, isNew: false)` を積む（2 回目からも同じしぐさ）
   - `requestReplay(_:)` は `state.tasted.contains(s)` のときだけ積む
   - `var onEvent: ((ZukanEvent) -> Void)?`（Task 6 のログが受ける。保存しない）
 
@@ -146,13 +147,14 @@ private static let v2FiveUnlockedFourFed = """
 @Test func firstFoodQueuesNewShigusa()      // 続けて perform(.food(.preen)) → .shigusa(.preen, isNew: true)、newlyUnlocked == [.preen]
 @Test func secondFoodRepeatsShigusa()       // もう一度 perform(.food(.preen)) → .shigusa(.preen, isNew: false)
 @Test func replayIgnoresUntasted()          // .preen が棚にあり未あげ → requestReplay(.preen) → nextPerformance() == nil、totalNakayoshi・fed は変わらない
+@Test func lastFirstTasteQueuesCelebration() // 11 個あげ済み・.hiccup が棚にある状態で perform(.food(.hiccup)) → .shigusa(.hiccup, isNew: true)、次が .allTasted
 @Test func performancesQueueInOrder()       // 既存を合わせる: 初めてあげた後に requestReplay(.preen) → isNew: true、次が isNew: false、次が nil
 ```
 
 （`savesAfterEveryPerform`・`saveFailureKeepsPlaying`・`markZukanSeenClearsNew` は、出てくるしぐさの前提が変わる分だけ合わせて残す）
 
 - [ ] **Step 2: アプリテストを実行し、落ちることを確かめる**
-- [ ] **Step 3: 実装する**（`HomeView` の `play(_ performance:)` の `switch` に `.newFood` を足し、ひとまず何もしない。Task 4 で演出を入れる）
+- [ ] **Step 3: 実装する**。アプリのコンパイルを戻すため: `HomeView` の `play(_ performance:)` に `.newFood`・`.allTasted` を足して、ひとまず何もしない。`play(_ shigusa:)` と `ShigusaIcon` の 2 つの `switch` に 4 つの新しいしぐさを足し、ひとまず v1 の動き・絵を借りる（本物は Task 4・5）
 - [ ] **Step 4: Core テスト・アプリテストを実行し、すべて通ることを確かめる**
 - [ ] **Step 5: Commit** `feat(app): 食べ物の演出を ZukanModel に積む`
 
@@ -168,15 +170,17 @@ private static let v2FiveUnlockedFourFed = """
 
 **振る舞い（設計書 §3.2）:**
 - 画面の下に棚: 左から「いつもの木の実」（`BerryView`）、`state.unlocked` の順の食べ物、`!isShelfFull` なら最後に「？」1 つ。1 つ 44pt 以上、文字なし。選んでいるものを縁取る。起動時は「いつもの木の実」
+- **棚は最大 13 個（木の実＋12）になり、1 段では幅に入らない**（44pt で約 570pt）。横スクロールで隠すと 4〜5 歳が見つけられないので、**2 段に折り返し、1 段 7 個まで**にする。全部が常に見える
 - `untasted` の食べ物は棚で光らせる（まだあげていない合図）
 - 棚の上のタップは選ぶだけで、食べ物を落とさない。棚より上の雪・空のタップで、選んでいる食べ物が落ちる（今の `dropBerry` を、落とす物を引数に取る形にする）。鳥が食べた瞬間に、いつもの木の実なら `perform(.berry)`、それ以外は `perform(.food(s))`
-- `.newFood(s)`: 棚の「？」の位置に `s` が現れる演出（光る・跳ねる、1 秒前後）
+- `.newFood(s)`: 棚の「？」の位置に `s` が現れる演出（光る・跳ねる、1 秒前後）。**選んでいるものを `s` に自動で切り替えるか**はオーナーに聞く（計画の確認と一緒に。答えをこの行に書いてから実装する）
+- `.allTasted`: ホームでハートが舞うお祝い（v1 の図鑑のお祝いと同じ絵）
 - `.shigusa(s, isNew: false)` は短め（目安 1 秒前後）。`isNew: true` は v1 の長さ
 - `play(_ shigusa:)` に 4 つ（`stretch`・`bathe`・`dance`・`hiccup`）の動きを足す。12 の食べ物の種類と絵、8 つとの組み合わせは作る人に任せる（設計書 §7。食べ物と動きにつながりがあるとよい）
 
 - [ ] **Step 1: 実装する**
 - [ ] **Step 2: Core テスト・アプリテストとビルドが通ることを確かめる**
-- [ ] **Step 3: シミュレータで確かめる**（`ios-simulator-app-verification` スキル）: v2 の形式で 5 つ棚・4 つあげた JSON（Task 2 の `v2FiveUnlockedFourFed`）を `simctl` で Application Support の `zukan.json` に置いて起動し、スクリーンショットで「いつもの木の実＋5 つ＋？」が棚に並び、1 つが光っていることを見る。v1 の `v1ThreeUnlocked` の JSON でも起動し、3 つが光らずに並ぶことを見る
+- [ ] **Step 3: シミュレータで確かめる**（`ios-simulator-app-verification` スキル）: v2 の形式で 5 つ棚・4 つあげた JSON（Task 2 の `v2FiveUnlockedFourFed`）を `simctl` で Application Support の `zukan.json` に置いて起動し、スクリーンショットで「いつもの木の実＋5 つ＋？」が棚に並び、1 つが光っていることを見る。v1 の `v1ThreeUnlocked` の JSON でも起動し、3 つが光らずに並ぶことを見る。さらに 12 個すべて棚にある JSON で、`xcrun simctl list devices available` のうち幅がいちばん狭い iPhone でも撮り、13 個が 2 段で切れずに並び、雪・空のタップできる場所が残ることを見る
 - [ ] **Step 4: Commit** `feat(app): 食べ物の棚と、新しい 4 つのしぐさ`
 
 ### Task 5: 図鑑を 12 マスにする
@@ -238,5 +242,5 @@ private static let v2FiveUnlockedFourFed = """
 - [ ] **Step 3: Commit** `chore: ビルド 3`
 - [ ] **Step 4: push して PR を作る**（オーナーの OK を得てから。本文は `Refs #5 #9`。受け入れは実機と観察で確かめるので `Closes` は書かない）。CI の `test` が一覧に出て pass になったのを読んでからマージを聞く
 - [ ] **Step 5: `scripts/testflight-upload.sh` でアップロードする**（オーナーの OK を得てから。本番モードは初めて。Xcode に Apple ID がログインしていないと `Failed to Use Accounts` で止まりうる）。ASC で 1.0 (3) が「テスト中」になり、内部グループ「shinya」に届いたことを Chrome で確かめる
-- [ ] **Step 6: 実機の確認を分ける**（`ios-device-check` スキル）: Claude が回すもの（起動・棚と図鑑の見た目・v1 からの引き継ぎで棚に並ぶか）と、オーナーに渡すもの（鳴き声・子どもの反応）を分け、オーナーへはスマホで答えられるチェック表 1 枚にする。ログが端末に残るかは、オーナーに `! sudo log collect --device --last 1h --output <scratchpad>/shimaenaga.logarchive` を頼み、Claude が `log show --archive … --predicate 'subsystem == "com.asapapalab.ShimaenagaPetGame"'` で `notice` の行を読む（残るかは未確認。ここで初めて確かめる）
+- [ ] **Step 6: 実機の確認を分ける**（`ios-device-check` スキル）: Claude が回すもの（起動・棚と図鑑の見た目・v1 からの引き継ぎで棚に並ぶか）と、オーナーに渡すもの（鳴き声・子どもの反応）を分け、オーナーへはスマホで答えられるチェック表 1 枚にする。ログが端末に残るかは、オーナーに `! sudo log collect --device --last 1h --output <scratchpad>/shimaenaga.logarchive` を頼み、Claude が `log show --archive … --predicate 'subsystem == "com.asapapalab.ShimaenagaPetGame"'` で `notice` の行を読む（残るかは未確認。ここで初めて確かめる）。1 週間の観察を裏づけられるかを見るため、取り出しは 2 回お願いする: 配信の 2〜3 日目（`--last 3d`）と 7 日目（`--last 7d`）。2 回目に 1 日目の行が残っていなければ、ログは「直近の数日だけ」と設計書に書き、観察の裏づけには使わない
 - [ ] **Step 7: 観察のお願い**: 設計書 §3.4 の物差し 5 つを 1 週間。記録は Issue #5 にコメントで足す
