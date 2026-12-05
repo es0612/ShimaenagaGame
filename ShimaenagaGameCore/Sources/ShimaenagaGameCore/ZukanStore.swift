@@ -14,9 +14,18 @@ public struct ZukanStore: Sendable {
     }
 
     /// ファイルがない・読めない・壊れているときは最初の状態を返す（落とさない）。
+    /// 中身があるのにデコードできないときは、元のファイルを `zukan.unreadable-<日時>.json` に名前を変えて
+    /// 残してから最初の状態を返す。次の保存で集めた図鑑を上書きして消さないため（#8）。
     public func load() -> ZukanState {
-        guard let data = try? Data(contentsOf: fileURL),
-              let state = try? JSONDecoder().decode(ZukanState.self, from: data) else {
+        load(now: Date())
+    }
+
+    func load(now: Date) -> ZukanState {
+        guard let data = try? Data(contentsOf: fileURL) else {
+            return .initial
+        }
+        guard let state = try? JSONDecoder().decode(ZukanState.self, from: data) else {
+            moveUnreadableFileAside(now: now)
             return .initial
         }
         return state
@@ -25,6 +34,24 @@ public struct ZukanStore: Sendable {
     public func save(_ state: ZukanState) throws {
         let data = try JSONEncoder().encode(state)
         try data.write(to: fileURL, options: .atomic)
+    }
+
+    /// 読めなかったファイルを同じフォルダの `<名前>.unreadable-<日時>.json` に移す。毎回別の名前で残す。
+    /// 移せなくても落とさない（そのときは以前と同じく、次の保存で上書きされる）。
+    private func moveUnreadableFileAside(now: Date) {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let baseName = fileURL.deletingPathExtension().lastPathComponent
+        let directory = fileURL.deletingLastPathComponent()
+        var destination = directory.appending(path: "\(baseName).unreadable-\(formatter.string(from: now)).json")
+        if FileManager.default.fileExists(atPath: destination.path(percentEncoded: false)) {
+            destination = directory.appending(
+                path: "\(baseName).unreadable-\(formatter.string(from: now))-\(UUID().uuidString).json"
+            )
+        }
+        try? FileManager.default.moveItem(at: fileURL, to: destination)
     }
 
     /// Application Support の `zukan.json`。ディレクトリがなければ作る。
