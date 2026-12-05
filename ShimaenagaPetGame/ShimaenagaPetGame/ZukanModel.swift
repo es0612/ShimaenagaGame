@@ -75,9 +75,17 @@ final class ZukanModel {
 
     /// 図鑑から、あげたことのあるしぐさをもう一度見たいと頼まれた。
     /// 再生を積むだけで、`state` は変えない（なかよし・「あげた」・保存はそのまま）。
-    func requestReplay(_ shigusa: Shigusa) {
-        guard state.tasted.contains(shigusa) else { return }
+    /// 再生はまだ取り出していないものが 1 つあれば積まない（速い 2 回タップで、鳥が何回も続けて食べないように）。
+    /// 積んだら true。
+    @discardableResult
+    func requestReplay(_ shigusa: Shigusa) -> Bool {
+        guard state.tasted.contains(shigusa) else { return false }
+        let hasQueuedReplay = queue.contains { performance in
+            if case .replay = performance { true } else { false }
+        }
+        guard !hasQueuedReplay else { return false }
         queue.append(.replay(shigusa))
+        return true
     }
 
     /// 棚に出たが、「棚に出た」の演出をまだ待っている食べ物。

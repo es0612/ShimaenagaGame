@@ -152,8 +152,10 @@ struct ZukanView: View {
                 shakes[shigusa, default: 0] += 1
                 return
             }
-            model.requestReplay(shigusa)
-            PlayLog.zukan("replay:\(shigusa.rawValue)")
+            // ログは実際に積んだときだけ（速い 2 回タップで 2 行残さない）
+            if model.requestReplay(shigusa) {
+                PlayLog.zukan("replay:\(shigusa.rawValue)")
+            }
             onClose()
         }
         .accessibilityAddTraits(collected ? .isButton : [])

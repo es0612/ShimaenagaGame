@@ -194,7 +194,34 @@ struct ZukanModelTests {
         #expect(model.tally.berry == 2)
         #expect(model.tally.foods[.preen] == 1)
         #expect(model.tally.zukanOpens == 1)
+        // 再生はちゃんと積まれている（数えないのは、積まなかったからではない）
+        #expect(model.nextPerformance() == .newFood(.preen))
+        #expect(model.nextPerformance() == .shigusa(.preen, isNew: true))
+        #expect(model.nextPerformance() == .replay(.preen))
+        #expect(model.nextPerformance() == nil)
         model.startForeground()
         #expect(model.tally == PlayTally())
+    }
+
+    @Test("再生を続けて頼んでも、積まれるのは 1 つだけ。取り出した後はまた頼める")
+    func replayQueuesAtMostOne() throws {
+        let model = makeModel(store: try makeStore())
+        for _ in 0..<22 { model.perform(.berry) }  // 羽づくろいとおひるねが棚に出る
+        model.perform(.food(.preen))
+        model.perform(.food(.nap))
+        while model.nextPerformance() != nil {}
+
+        // 1 周目: 速い 2 回タップや、別のマスのタップは積まない
+        #expect(model.requestReplay(.preen))
+        #expect(!model.requestReplay(.preen))
+        #expect(!model.requestReplay(.nap))
+        #expect(model.nextPerformance() == .replay(.preen))
+        #expect(model.nextPerformance() == nil)
+
+        // 2 周目: 取り出した後は、また 1 つだけ積める
+        #expect(model.requestReplay(.nap))
+        #expect(!model.requestReplay(.nap))
+        #expect(model.nextPerformance() == .replay(.nap))
+        #expect(model.nextPerformance() == nil)
     }
 }
