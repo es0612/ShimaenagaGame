@@ -64,8 +64,7 @@ public struct ZukanStore: Sendable {
     /// 同じフォルダの `<名前>.v1-backup.json` に、読んだ中身をそのまま書く。もうあれば何もしない（上書きしない）。
     /// 書けなくても読み込みは止めない（ログに残すだけ）。
     private func backUpV1FileOnce(_ data: Data) {
-        let baseName = fileURL.deletingPathExtension().lastPathComponent
-        let backup = fileURL.deletingLastPathComponent().appending(path: "\(baseName).v1-backup.json")
+        let backup = v1BackupURL
         guard !FileManager.default.fileExists(atPath: backup.path(percentEncoded: false)) else { return }
         do {
             try data.write(to: backup, options: .withoutOverwriting)
@@ -73,6 +72,17 @@ public struct ZukanStore: Sendable {
         } catch {
             Self.logger.error("v1 backup failed: \(String(describing: error), privacy: .public)")
         }
+    }
+
+    /// v1 の控え（同じフォルダの `<名前>.v1-backup.json`）の置き場所。
+    private var v1BackupURL: URL {
+        let baseName = fileURL.deletingPathExtension().lastPathComponent
+        return fileURL.deletingLastPathComponent().appending(path: "\(baseName).v1-backup.json")
+    }
+
+    /// v1 の控え（`<名前>.v1-backup.json`）が同じフォルダにあるか。
+    public var hasV1Backup: Bool {
+        FileManager.default.fileExists(atPath: v1BackupURL.path(percentEncoded: false))
     }
 
     private static let logger = Logger(subsystem: "com.asapapalab.ShimaenagaPetGame", category: "store")

@@ -281,6 +281,15 @@ struct ZukanStoreTests {
         #expect(try Data(contentsOf: v1BackupURL(for: url)) == original)
     }
 
+    @Test("v1 の形のファイルを読むと控えができ、hasV1Backup が true になる")
+    func hasV1BackupAfterLoadingV1File() throws {
+        let url = try writeFile(Self.v1ThreeUnlocked)
+        let store = ZukanStore(fileURL: url)
+        #expect(!store.hasV1Backup)
+        _ = store.load()
+        #expect(store.hasV1Backup)
+    }
+
     @Test("ファイルが無いとき・v2 のファイルのときは、控えを作らない")
     func noV1BackupWithoutV1File() throws {
         let missing = temporaryFileURL()
