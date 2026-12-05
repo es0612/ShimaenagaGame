@@ -31,6 +31,8 @@ final class ZukanModel {
     private(set) var newlyUnlocked: Set<Shigusa> = []
     /// `record` が返したイベントを 1 つずつ受ける（ログ用。保存しない）。
     var onEvent: ((ZukanEvent) -> Void)?
+    /// 前面にいる間の操作の回数（ログ用。保存しない）。図鑑の再生は数えない。
+    private(set) var tally = PlayTally()
 
     private var queue: [Performance] = []
     private let store: ZukanStore
@@ -45,6 +47,7 @@ final class ZukanModel {
     }
 
     func perform(_ interaction: Interaction) {
+        tally.count(interaction)
         // 2 回目からの食べ物は、同じしぐさをもう一度見せる（record の前の状態で決める）。
         if case let .food(shigusa) = interaction, state.tasted.contains(shigusa) {
             queue.append(.shigusa(shigusa, isNew: false))
@@ -66,7 +69,7 @@ final class ZukanModel {
             try store.save(state)
         } catch {
             // 保存に失敗しても遊びは止めない。
-            print("ZukanModel: save failed: \(error)")
+            PlayLog.saveFailed(error)
         }
     }
 
@@ -89,6 +92,15 @@ final class ZukanModel {
     /// 次に演じるものを取り出す。なければ nil。
     func nextPerformance() -> Performance? {
         queue.isEmpty ? nil : queue.removeFirst()
+    }
+
+    /// 前面になったので、集計を新しくする。
+    func startForeground() {
+        tally = PlayTally()
+    }
+
+    func noteZukanOpened() {
+        tally.countZukanOpen()
     }
 
     func markZukanSeen() {

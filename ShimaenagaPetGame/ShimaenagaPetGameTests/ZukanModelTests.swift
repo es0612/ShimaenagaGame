@@ -182,4 +182,19 @@ struct ZukanModelTests {
         model.markZukanSeen()
         #expect(model.newlyUnlocked.isEmpty)
     }
+
+    @Test("集計は perform だけ数え、requestReplay は数えない。startForeground で新しくなる")
+    func tallyCountsPerformButNotReplay() throws {
+        let model = makeModel(store: try makeStore())
+        model.perform(.berry)
+        model.perform(.berry)
+        model.perform(.food(.preen))
+        model.requestReplay(.preen)
+        model.noteZukanOpened()
+        #expect(model.tally.berry == 2)
+        #expect(model.tally.foods[.preen] == 1)
+        #expect(model.tally.zukanOpens == 1)
+        model.startForeground()
+        #expect(model.tally == PlayTally())
+    }
 }

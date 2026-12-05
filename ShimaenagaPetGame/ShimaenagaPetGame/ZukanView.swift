@@ -61,11 +61,14 @@ struct ZukanView: View {
             }
         }
         .onAppear {
+            model.noteZukanOpened()
+            PlayLog.zukan("open")
             sparkling = model.newlyUnlocked
             model.markZukanSeen()
             withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { sparkleOn = true }
             if model.state.isComplete { celebrate() }
         }
+        .onDisappear { PlayLog.zukan("close") }
     }
 
     /// 初めてあげた数を丸 12 個で出す（●=あげた、○=まだ）。iPhone SE の幅（中身 335pt）でも 1 列に入る大きさ
@@ -150,6 +153,7 @@ struct ZukanView: View {
                 return
             }
             model.requestReplay(shigusa)
+            PlayLog.zukan("replay:\(shigusa.rawValue)")
             onClose()
         }
         .accessibilityAddTraits(collected ? .isButton : [])
