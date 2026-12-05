@@ -8,12 +8,20 @@
 #
 # 前提:
 #   - CURRENT_PROJECT_VERSION を前回アップロードした番号より上げて、コミット済みであること
-#   - Xcode → Settings → Accounts に Apple ID でログイン済みであること
-#     （手元の API キーではクラウド署名の権限が足りない。2026-11-23 に確認）
+#   - 署名とアップロードに App Store Connect の API キー（アクセス: Admin）を使う。
+#     ~/.private_keys/asc-upload.env（リポの外。権限 600）に次の 3 行を置く:
+#       ASC_KEY_PATH=<AuthKey_XXXX.p8 の絶対パス>
+#       ASC_KEY_ID=<キー ID>
+#       ASC_ISSUER_ID=<ASC の「統合」の Issuer ID>
+#     App Manager のキーでは Cloud signing permission error で失敗した（2026-11-23）。
+#     Admin のキーで、Xcode にログインせずに通った（2026-12-06、1.0 (4)）。
+#   - キーが無いときは、Xcode → Settings → Accounts の Apple ID を使う
+#     （この Mac ではログインの 24 分後に壊れていたことがある。2026-12-05）
 #
 # 環境変数:
 #   WORK  ログと archive を置くディレクトリ（既定: 一時ディレクトリ）
 #   SIM   アプリのテストに使うシミュレータ名（既定: iPhone 17）
+#   ASC_ENV  API キーの設定ファイル（既定: ~/.private_keys/asc-upload.env）
 
 set -uo pipefail
 
@@ -29,6 +37,21 @@ DRY_RUN=0
 [ "${1:-}" = "--dry-run" ] && DRY_RUN=1
 
 fail() { echo "NG: $*" >&2; echo "ログ: $WORK" >&2; exit 1; }
+
+# 0. 署名に使う API キー（無ければ Xcode のアカウント）
+ASC_ENV=${ASC_ENV:-$HOME/.private_keys/asc-upload.env}
+AUTH=()
+if [ -f "${ASC_ENV}" ]; then
+    # shellcheck disable=SC1090
+    . "${ASC_ENV}"
+    [ -n "${ASC_KEY_PATH:-}" ] && [ -n "${ASC_KEY_ID:-}" ] && [ -n "${ASC_ISSUER_ID:-}" ] \
+        || fail "${ASC_ENV} に ASC_KEY_PATH・ASC_KEY_ID・ASC_ISSUER_ID の 3 つがそろっていません"
+    [ -r "${ASC_KEY_PATH}" ] || fail "API キーのファイルが読めません: ${ASC_KEY_PATH}"
+    AUTH=(-authenticationKeyPath "${ASC_KEY_PATH}" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+    echo "署名: API キー（${ASC_ENV}）"
+else
+    echo "署名: Xcode のアカウント（${ASC_ENV} が無いため）"
+fi
 
 # 1. バージョンとビルド番号
 version=$(grep -m1 'MARKETING_VERSION = ' "$PBX" | sed -E 's/.*= ([^;]+);/\1/')
@@ -59,7 +82,7 @@ grep -E 'TEST SUCCEEDED' "$WORK/app-test.log" | tail -1
 # 4. archive
 echo "-- archive"
 xcodebuild -project "$PROJ" -scheme "$SCHEME" -destination 'generic/platform=iOS' \
-    -derivedDataPath "$WORK/dd-archive" -archivePath "$WORK/app.xcarchive" -allowProvisioningUpdates archive \
+    -derivedDataPath "$WORK/dd-archive" -archivePath "$WORK/app.xcarchive" -allowProvisioningUpdates ${AUTH[@]+"${AUTH[@]}"} archive \
     > "$WORK/archive.log" 2>&1 || fail "archive に失敗しました（archive.log）"
 grep -E 'ARCHIVE SUCCEEDED' "$WORK/archive.log" | tail -1
 
@@ -81,10 +104,12 @@ cat > "$WORK/export.plist" <<EOF
 </dict></plist>
 EOF
 if ! xcodebuild -exportArchive -archivePath "$WORK/app.xcarchive" -exportOptionsPlist "$WORK/export.plist" \
-    -exportPath "$WORK/export" -allowProvisioningUpdates > "$WORK/export.log" 2>&1; then
+    -exportPath "$WORK/export" -allowProvisioningUpdates ${AUTH[@]+"${AUTH[@]}"} > "$WORK/export.log" 2>&1; then
     if grep -q 'Failed to Use Accounts' "$WORK/export.log"; then
-        fail "Xcode のアカウントが使えません。Xcode → Settings → Accounts で Apple ID にログインし直してから、もう一度実行してください（2026-11-28 はこれで通りました）"
+        fail "Xcode のアカウントが使えません。${ASC_ENV} に Admin の API キーを置くと、ログインせずに上げられます（上の「前提」を参照）"
     fi
+    grep -q 'Cloud signing permission error' "$WORK/export.log" \
+        && fail "API キーの権限が足りません（Cloud signing permission error）。アクセスが Admin のキーを使ってください"
     fail "アップロードに失敗しました（export.log）"
 fi
 grep -E 'Upload succeeded' "$WORK/export.log" | tail -1
