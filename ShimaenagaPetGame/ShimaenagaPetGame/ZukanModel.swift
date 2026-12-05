@@ -11,6 +11,9 @@ import ShimaenagaGameCore
 enum Performance: Equatable {
     /// しぐさを演じる。`isNew` は初めて出たとき（図鑑に載った演出つき）。
     case shigusa(Shigusa, isNew: Bool)
+    /// 図鑑からの再生: 鳥がその食べ物を食べて、しぐさを v1 の長さでする。
+    /// なかよし・「初めてあげた」・ログの「あげた回数」には数えない（設計書 §3.2）。
+    case replay(Shigusa)
     /// 新しい食べ物が棚に出た。
     case newFood(Shigusa)
     /// あくび→うとうと（その日の上限のあと）
@@ -68,9 +71,10 @@ final class ZukanModel {
     }
 
     /// 図鑑から、あげたことのあるしぐさをもう一度見たいと頼まれた。
+    /// 再生を積むだけで、`state` は変えない（なかよし・「あげた」・保存はそのまま）。
     func requestReplay(_ shigusa: Shigusa) {
         guard state.tasted.contains(shigusa) else { return }
-        queue.append(.shigusa(shigusa, isNew: false))
+        queue.append(.replay(shigusa))
     }
 
     /// 棚に出たが、「棚に出た」の演出をまだ待っている食べ物。

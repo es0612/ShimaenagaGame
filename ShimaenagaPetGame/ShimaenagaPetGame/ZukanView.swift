@@ -2,7 +2,8 @@
 //  ZukanView.swift
 //  ShimaenagaPetGame
 //
-//  しぐさ図鑑。文字は出さず、絵だけで「集めた／まだ」が分かるようにする。
+//  しぐさ図鑑。文字は出さず、絵だけで「あげた／棚にあるがまだ／まだ棚に無い」が分かるようにする。
+//  マスは食べ物ごと（食べ物 1 つにしぐさ 1 つ）。12 マスと丸が、iPhone の縦画面にスクロールなしで収まる。
 //
 
 import SwiftUI
@@ -16,6 +17,8 @@ struct ZukanView: View {
     @State private var sparkling: Set<Shigusa> = []
     @State private var sparkleOn = false
     @State private var celebrationHearts: [CelebrationHeart] = []
+    /// まだのマスをタップした回数（揺らすきっかけ。数そのものに意味はない）
+    @State private var shakes: [Shigusa: Int] = [:]
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 14), count: 4)
     private let paper = Color(red: 0.99, green: 0.97, blue: 0.93)
@@ -65,34 +68,64 @@ struct ZukanView: View {
         }
     }
 
-    /// そろった数を丸 8 つで出す（●=集めた、○=まだ）
+    /// 初めてあげた数を丸 12 個で出す（●=あげた、○=まだ）。iPhone SE の幅（中身 335pt）でも 1 列に入る大きさ
     private var progressDots: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 6) {
             ForEach(0..<Shigusa.allCases.count, id: \.self) { index in
                 Circle()
                     .fill(index < model.state.tasted.count ? Color(red: 1.0, green: 0.62, blue: 0.68) : .clear)
                     .overlay(Circle().stroke(brown.opacity(0.5), lineWidth: 2))
-                    .frame(width: 22, height: 22)
+                    .frame(width: 20, height: 20)
             }
         }
         .accessibilityElement()
         .accessibilityLabel("\(model.state.tasted.count) / \(Shigusa.allCases.count)")
     }
 
+    /// 食べ物 1 つのマス。3 つの状態:
+    /// - あげた: 食べ物と、そのしぐさをする鳥の絵。タップでホームの鳥がもう一度食べてしぐさをする
+    /// - 棚にあるがまだ: 食べ物だけ。鳥のところは「？」
+    /// - まだ棚に無い: 「？」だけ
+    /// まだのマスはタップしても少し揺れるだけ（なかよしの近道にしない。設計書 §3.2）
     @ViewBuilder
     private func cell(for shigusa: Shigusa) -> some View {
         let collected = model.state.tasted.contains(shigusa)
+        let onShelf = model.state.unlocked.contains(shigusa)
         let isNew = sparkling.contains(shigusa)
         ZStack {
             RoundedRectangle(cornerRadius: 18)
                 .fill(collected ? Color(red: 0.86, green: 0.93, blue: 0.99) : Color(red: 0.92, green: 0.90, blue: 0.86))
-            if collected {
-                ShigusaIcon(shigusa: shigusa)
-                    .padding(8)
-            } else {
-                Text("？")
-                    .font(.system(size: 34, weight: .heavy, design: .rounded))
-                    .foregroundStyle(brown.opacity(0.35))
+            GeometryReader { geo in
+                let width = geo.size.width
+                if onShelf {
+                    // 鳥（または「？」）は右上、食べ物は左下の手前に置く
+                    ZStack(alignment: .bottomLeading) {
+                        Group {
+                            if collected {
+                                ShigusaIcon(shigusa: shigusa)
+                            } else {
+                                questionMark(size: width * 0.34)
+                                    .offset(x: width * 0.1, y: -width * 0.08)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        FoodView(food: shigusa, size: width * 0.44)
+                    }
+                    .padding(6)
+                } else {
+                    questionMark(size: width * 0.42)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .keyframeAnimator(initialValue: 0.0, trigger: shakes[shigusa, default: 0]) { content, angle in
+                content.rotationEffect(.degrees(angle))
+            } keyframes: { _ in
+                KeyframeTrack {
+                    LinearKeyframe(7, duration: 0.07)
+                    LinearKeyframe(-6, duration: 0.1)
+                    LinearKeyframe(4, duration: 0.09)
+                    LinearKeyframe(0, duration: 0.08)
+                }
             }
         }
         .aspectRatio(0.85, contentMode: .fit)
@@ -112,14 +145,23 @@ struct ZukanView: View {
         }
         .contentShape(Rectangle())
         .onTapGesture {
-            guard collected else { return }
+            guard collected else {
+                shakes[shigusa, default: 0] += 1
+                return
+            }
             model.requestReplay(shigusa)
             onClose()
         }
         .accessibilityAddTraits(collected ? .isButton : [])
     }
 
-    /// 8 個そろったお祝い: ハートが舞う
+    private func questionMark(size: CGFloat) -> some View {
+        Text("？")
+            .font(.system(size: size, weight: .heavy, design: .rounded))
+            .foregroundStyle(brown.opacity(0.35))
+    }
+
+    /// 12 個そろった（全部あげた）お祝い: ハートが舞う（v1 と同じ絵）
     private func celebrate() {
         let colors: [Color] = [Color(red: 1.0, green: 0.45, blue: 0.58), Color(red: 1.0, green: 0.62, blue: 0.68), Color(red: 1.0, green: 0.78, blue: 0.3)]
         let width = UIScreen.main.bounds.width
@@ -144,10 +186,10 @@ struct ShigusaIcon: View {
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            BirdView(face: face, wingAngle: shigusa == .preen ? -55 : -28)
-                .scaleEffect(shigusa == .puffUp ? 0.9 : 0.72)
-                .rotationEffect(.degrees(shigusa == .preen ? -10 : 0), anchor: .bottom)
-                .offset(x: 8)
+            BirdView(face: face, wingAngle: wingAngle)
+                .scaleEffect(x: scale.x, y: scale.y)
+                .rotationEffect(.degrees(tilt), anchor: .bottom)
+                .offset(x: 8, y: shigusa == .hiccup ? -4 : 0)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             if let badge {
                 Image(systemName: badge.name)
@@ -162,10 +204,37 @@ struct ShigusaIcon: View {
         case .nap, .puffUp, .preen: BirdFace(eyesClosed: true)
         case .sing, .callFriend: BirdFace(mouthOpen: true)
         case .hideBerry: BirdFace(blush: true)
-        case .snowPlay, .spin: BirdFace()
-        // 新しい 4 つの絵は仮（Task 5 で差し替え）
-        case .stretch: BirdFace(eyesClosed: true)
-        case .bathe, .dance, .hiccup: BirdFace()
+        case .snowPlay, .spin, .dance: BirdFace()
+        case .stretch: BirdFace(eyesClosed: true, mouthOpen: true)
+        case .bathe: BirdFace(eyesClosed: true)
+        case .hiccup: BirdFace(blush: true, mouthOpen: true)
+        }
+    }
+
+    private var wingAngle: Double {
+        switch shigusa {
+        case .preen: -55
+        case .stretch: -80
+        case .dance, .bathe: -50
+        default: -28
+        }
+    }
+
+    /// 横・縦の大きさ。のびをするは縦にのばす
+    private var scale: (x: CGFloat, y: CGFloat) {
+        switch shigusa {
+        case .puffUp: (0.9, 0.9)
+        case .stretch: (0.62, 0.86)
+        default: (0.72, 0.72)
+        }
+    }
+
+    private var tilt: Double {
+        switch shigusa {
+        case .preen: -10
+        case .dance: 14
+        case .bathe: 10
+        default: 0
         }
     }
 
@@ -174,12 +243,16 @@ struct ShigusaIcon: View {
         case .preen: nil
         case .nap: ("zzz", .indigo)
         case .snowPlay: ("snowflake", Color(red: 0.45, green: 0.68, blue: 0.92))
-        case .hideBerry: ("circle.fill", Color(red: 0.86, green: 0.16, blue: 0.24))
+        // 埋めるのは赤い木の実ではなく、マスに出ているどんぐり（Task 4 でホームの動きも同じにした）
+        case .hideBerry: nil
         case .puffUp: nil
         case .spin: ("arrow.trianglehead.clockwise", .orange)
         case .sing: ("music.note", .teal)
         case .callFriend: ("bird.fill", .gray)
-        case .stretch, .bathe, .dance, .hiccup: nil
+        case .stretch: ("arrow.up", Color(red: 1.0, green: 0.62, blue: 0.3))
+        case .bathe: ("drop.fill", Color(red: 0.38, green: 0.68, blue: 0.96))
+        case .dance: ("music.note", Color(red: 1.0, green: 0.45, blue: 0.58))
+        case .hiccup: ("circle", Color(red: 0.55, green: 0.78, blue: 0.98))
         }
     }
 }

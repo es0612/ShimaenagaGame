@@ -262,44 +262,53 @@ struct HomeView: View {
     private func drop(_ item: ShelfItem, atX x: CGFloat) {
         guard berry == nil, !isBusy else { return }
         isEating = true
+        Task { @MainActor in
+            await fallAndEat(item, atX: x, counts: true)
+            isEating = false
+            drainPerformances()
+        }
+    }
+
+    /// 食べ物が `x` に落ちてきて、鳥がぴょんぴょん近づいて食べる。
+    /// `counts` が true のときだけ、食べた瞬間にハートを出して ZukanModel に渡す（+3・初めてあげた）。
+    /// 図鑑からの再生は false（なかよしも「あげた」も増やさない）
+    private func fallAndEat(_ item: ShelfItem, atX x: CGFloat, counts: Bool) async {
         fallingItem = item
         let clampedX = max(40, min(canvas.width - 40, x))
         berry = CGPoint(x: clampedX, y: -30)
         withAnimation(.easeIn(duration: 0.45)) {
             berry = CGPoint(x: clampedX, y: groundY - 14)
         }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(550))
-            await hopToward(x: clampedX)
-            withAnimation(.easeOut(duration: 0.12)) {
-                face.mouthOpen = true
-                tilt = Double(facing) * 14
-            }
-            try? await Task.sleep(for: .milliseconds(220))
-            berry = nil
-            haptic.impactOccurred()
-            withAnimation(.spring(response: 0.25, dampingFraction: 0.4)) {
-                face.mouthOpen = false
-                tilt = 0
-                puff = 1.15
-                face.eyesClosed = true
-                face.blush = true
-            }
-            sound.chirp(.happy)
+        try? await Task.sleep(for: .milliseconds(550))
+        await hopToward(x: clampedX)
+        withAnimation(.easeOut(duration: 0.12)) {
+            face.mouthOpen = true
+            tilt = Double(facing) * 14
+        }
+        try? await Task.sleep(for: .milliseconds(220))
+        berry = nil
+        haptic.impactOccurred()
+        withAnimation(.spring(response: 0.25, dampingFraction: 0.4)) {
+            face.mouthOpen = false
+            tilt = 0
+            puff = 1.15
+            face.eyesClosed = true
+            face.blush = true
+        }
+        sound.chirp(.happy)
+        if counts {
             addSymbol("heart.fill", color: heartPink, x: centerX + birdX, y: birdTop)
             switch item {
             case .berry: model.perform(.berry)
             case let .food(shigusa): model.perform(.food(shigusa))
             }
-            try? await Task.sleep(for: .milliseconds(900))
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) {
-                puff = 1
-                face.eyesClosed = false
-            }
-            withAnimation(.easeOut(duration: 0.8)) { face.blush = false }
-            isEating = false
-            drainPerformances()
         }
+        try? await Task.sleep(for: .milliseconds(900))
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) {
+            puff = 1
+            face.eyesClosed = false
+        }
+        withAnimation(.easeOut(duration: 0.8)) { face.blush = false }
     }
 
     // MARK: - 演出
@@ -324,8 +333,12 @@ struct HomeView: View {
         switch performance {
         case let .shigusa(shigusa, isNew):
             if isNew { await celebrateNew() }
-            // 2 回目から（図鑑からの再生も）は短く。1 段の手応えを大きく崩さないため（設計書 §3.2）
+            // 2 回目からは短く。1 段の手応えを大きく崩さないため（設計書 §3.2）
             await play(shigusa, short: !isNew)
+        case let .replay(shigusa):
+            // 図鑑からの再生: 鳥の前にその食べ物が落ち、食べてから、しぐさを v1 の長さでする（数えない）
+            await fallAndEat(.food(shigusa), atX: centerX + birdX + facing * birdSize * 0.5, counts: false)
+            await play(shigusa, short: false)
         case let .newFood(food):
             await revealFood(food)
         case .seeYouTomorrow:

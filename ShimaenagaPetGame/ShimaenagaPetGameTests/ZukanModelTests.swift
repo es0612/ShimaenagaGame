@@ -137,8 +137,29 @@ struct ZukanModelTests {
         model.perform(.food(.preen))
         model.requestReplay(.preen)
         #expect(model.nextPerformance() == .shigusa(.preen, isNew: true))
-        #expect(model.nextPerformance() == .shigusa(.preen, isNew: false))
+        #expect(model.nextPerformance() == .replay(.preen))
         #expect(model.nextPerformance() == nil)
+    }
+
+    @Test("図鑑からの再生は、なかよしも「あげた」も変えない")
+    func replayChangesNeitherNakayoshiNorFed() throws {
+        let store = try makeStore()
+        let model = makeModel(store: store)
+        model.perform(.berry)
+        model.perform(.berry)
+        model.perform(.food(.preen))
+        while model.nextPerformance() != nil {}
+        let before = model.state
+        model.requestReplay(.preen)
+        #expect(model.nextPerformance() == .replay(.preen))
+        #expect(model.nextPerformance() == nil)
+        #expect(model.state.totalNakayoshi == before.totalNakayoshi)
+        #expect(model.state.fed == before.fed)
+        #expect(model.newlyUnlocked == [.preen])
+        // 保存されたものも変わらない
+        let loaded = ZukanStore(fileURL: store.fileURL).load()
+        #expect(loaded.totalNakayoshi == before.totalNakayoshi)
+        #expect(loaded.fed == before.fed)
     }
 
     @Test("保存できなくても遊び続けられる")
