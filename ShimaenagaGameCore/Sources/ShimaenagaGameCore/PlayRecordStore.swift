@@ -18,11 +18,12 @@ public struct PlayRecordStore: Sendable {
 
     /// 今の行を読み、30 日より前の行を除いて、新しい行を末尾に足して書く。
     /// 読めない行は消さずにそのまま残す。`start` が `now` より未来の行（時計を戻された）も消さない。
-    /// 書けなかったときは投げる（呼び出し側がログに残す）。
+    /// ファイルがあるのに読めないときは、書き足さずに投げる（前の記録を消さないため）。
+    /// 書けなかったときも投げる（呼び出し側がログに残す）。
     public func append(_ record: PlayRecord, now: Date) throws {
         let decoder = PlayRecord.decoder()
         var kept: [String] = []
-        for line in currentLines() {
+        for line in try currentLines() {
             if let existing = try? decoder.decode(PlayRecord.self, from: Data(line.utf8)),
                now.timeIntervalSince(existing.start) > Self.keepSeconds {
                 continue
@@ -38,7 +39,7 @@ public struct PlayRecordStore: Sendable {
     /// 読める行だけを古い順に返す。ファイルが無い・読めない行があっても落とさない。
     public func load() -> [PlayRecord] {
         let decoder = PlayRecord.decoder()
-        return currentLines().compactMap { try? decoder.decode(PlayRecord.self, from: Data($0.utf8)) }
+        return ((try? currentLines()) ?? []).compactMap { try? decoder.decode(PlayRecord.self, from: Data($0.utf8)) }
     }
 
     /// 書き出すファイル。まだ記録が無いときは nil。
@@ -54,9 +55,10 @@ public struct PlayRecordStore: Sendable {
         return directory.appending(path: "playlog.jsonl")
     }
 
-    /// 空でない行を、書かれた順に返す（ファイルが無ければ空）。
-    private func currentLines() -> [String] {
-        guard let data = try? Data(contentsOf: fileURL) else { return [] }
+    /// 空でない行を、書かれた順に返す。ファイルが無ければ空。あるのに読めなければ投げる。
+    private func currentLines() throws -> [String] {
+        guard FileManager.default.fileExists(atPath: fileURL.path(percentEncoded: false)) else { return [] }
+        let data = try Data(contentsOf: fileURL)
         return String(decoding: data, as: UTF8.self)
             .split(whereSeparator: \.isNewline)
             .map(String.init)

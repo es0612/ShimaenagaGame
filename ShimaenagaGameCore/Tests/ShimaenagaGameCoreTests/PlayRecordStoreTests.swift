@@ -53,6 +53,30 @@ struct PlayRecordStoreTests {
         let later = record(start: Self.t0, seconds: 2)
         try store.append(later, now: Self.t0)
         #expect(store.load() == [future, later])
+
+        // 時計がその先まで進んだら、未来だった行も 30 日を過ぎて消える（古い `later` も同じく消え、新しい行だけ残る）
+        let end = future.start.addingTimeInterval(31 * Self.day)
+        let newest = record(start: end, seconds: 3)
+        try store.append(newest, now: end)
+        #expect(store.load() == [newest])
+    }
+
+    @Test("既にあるファイルが読めないときは書き足さず投げ、前の記録を消さない")
+    func readFailureDoesNotWipeHistory() throws {
+        let store = try temporaryStore()
+        let first = record(start: Self.t0, seconds: 1)
+        let second = record(start: Self.t0.addingTimeInterval(60), seconds: 2)
+        try store.append(first, now: Self.t0)
+        try store.append(second, now: Self.t0.addingTimeInterval(60))
+
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: store.fileURL.path)
+        // 期待が外れても権限は必ず戻す
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: store.fileURL.path) }
+        #expect(throws: (any Error).self) {
+            try store.append(record(start: Self.t0.addingTimeInterval(120), seconds: 3), now: Self.t0.addingTimeInterval(120))
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: store.fileURL.path)
+        #expect(store.load() == [first, second])
     }
 
     @Test("読めない行は読み込みでは飛ばし、追記しても消さずに残す")

@@ -109,7 +109,7 @@ final class ZukanModel {
         tally = PlayTally()
     }
 
-    /// v1 の図鑑の控え（`zukan.v1.bak`）があるか（記録の `v1Backup`）。
+    /// v1 の図鑑の控え（`zukan.v1-backup.json`）があるか（記録の `v1Backup`）。
     var hasV1Backup: Bool { store.hasV1Backup }
 
     /// 背面に回るときに残す、遊びの記録 1 行。棚の数と食べた数は今の図鑑から取る。
