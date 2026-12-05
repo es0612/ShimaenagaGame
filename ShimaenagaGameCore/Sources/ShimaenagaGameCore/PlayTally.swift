@@ -10,6 +10,10 @@ public struct PlayTally: Equatable, Sendable {
     public private(set) var poke = 0
     public private(set) var foods: [Shigusa: Int] = [:]
     public private(set) var zukanOpens = 0
+    /// 図鑑からもう一度見たしぐさの回数（記録の `replays`。`summary` には出さない）。
+    public private(set) var replays: [Shigusa: Int] = [:]
+    /// 図鑑のできごとを起きた順に残す（記録の `events`。`summary` には出さない）。
+    public private(set) var events: [ZukanEvent] = []
 
     public init() {}
 
@@ -24,6 +28,14 @@ public struct PlayTally: Equatable, Sendable {
 
     public mutating func countZukanOpen() {
         zukanOpens += 1
+    }
+
+    public mutating func countReplay(_ shigusa: Shigusa) {
+        replays[shigusa, default: 0] += 1
+    }
+
+    public mutating func note(_ event: ZukanEvent) {
+        events.append(event)
     }
 
     /// 1 行・固定の並び。food は `allCases` の順で 1 回以上あげたものだけ（無ければ `-`）。

@@ -38,4 +38,15 @@ struct PlayTallyTests {
         tally.count(.food(.preen))
         #expect(tally.summary(foregroundSeconds: 1).hasSuffix("food=preen:1,hiccup:1"))
     }
+
+    @Test func countsReplaysAndEvents() {
+        var tally = PlayTally()
+        tally.countReplay(.dance)
+        tally.countReplay(.dance)
+        tally.note(.newFood(.bathe))
+        tally.note(.firstTaste(.preen, isLast: false))
+        #expect(tally.replays[.dance] == 2)
+        #expect(tally.events == [.newFood(.bathe), .firstTaste(.preen, isLast: false)])
+        #expect(tally.summary(foregroundSeconds: 1) == "fg=1 berry=0 pet=0 poke=0 zukan=0 food=-")
+    }
 }
