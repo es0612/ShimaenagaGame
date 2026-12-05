@@ -1,6 +1,6 @@
 # たべものを増やす v2 Implementation Plan
 
-> **ステータス: idea（計画。オーナーの確認待ち）**
+> **ステータス: idea（計画は 2026-12-05 にオーナーが承認。実装前）**
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -173,7 +173,7 @@ private static let v2FiveUnlockedFourFed = """
 - **棚は最大 13 個（木の実＋12）になり、1 段では幅に入らない**（44pt で約 570pt）。横スクロールで隠すと 4〜5 歳が見つけられないので、**2 段に折り返し、1 段 7 個まで**にする。全部が常に見える
 - `untasted` の食べ物は棚で光らせる（まだあげていない合図）
 - 棚の上のタップは選ぶだけで、食べ物を落とさない。棚より上の雪・空のタップで、選んでいる食べ物が落ちる（今の `dropBerry` を、落とす物を引数に取る形にする）。鳥が食べた瞬間に、いつもの木の実なら `perform(.berry)`、それ以外は `perform(.food(s))`
-- `.newFood(s)`: 棚の「？」の位置に `s` が現れる演出（光る・跳ねる、1 秒前後）。**選んでいるものを `s` に自動で切り替えるか**はオーナーに聞く（計画の確認と一緒に。答えをこの行に書いてから実装する）
+- `.newFood(s)`: 棚の「？」の位置に `s` が現れる演出（光る・跳ねる、1 秒前後）。**出たら、選んでいるものを `s` に自動で切り替える**（次の雪・空のタップで `s` が落ちる。あげるのは子どもの手のまま。オーナーが 12-05 に選択。理由: v1 の 1 日目、光って跳ねる図鑑ボタンは押されなかった）
 - `.allTasted`: ホームでハートが舞うお祝い（v1 の図鑑のお祝いと同じ絵）
 - `.shigusa(s, isNew: false)` は短め（目安 1 秒前後）。`isNew: true` は v1 の長さ
 - `play(_ shigusa:)` に 4 つ（`stretch`・`bathe`・`dance`・`hiccup`）の動きを足す。12 の食べ物の種類と絵、8 つとの組み合わせは作る人に任せる（設計書 §7。食べ物と動きにつながりがあるとよい）
