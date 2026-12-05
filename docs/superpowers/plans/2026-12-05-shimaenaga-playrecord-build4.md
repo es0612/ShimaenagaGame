@@ -1,6 +1,6 @@
 # ビルド 4 遊びの記録 Implementation Plan
 
-> **ステータス: in-progress（2026-12-05 起案）**
+> **ステータス: in-progress（2026-12-05 Task 1〜5 を実装しビルド 4 に上げた。実機チェック・PR・TestFlight はこれから）**
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
