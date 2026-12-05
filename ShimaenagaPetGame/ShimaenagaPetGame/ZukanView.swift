@@ -70,18 +70,18 @@ struct ZukanView: View {
         HStack(spacing: 10) {
             ForEach(0..<Shigusa.allCases.count, id: \.self) { index in
                 Circle()
-                    .fill(index < model.state.unlocked.count ? Color(red: 1.0, green: 0.62, blue: 0.68) : .clear)
+                    .fill(index < model.state.tasted.count ? Color(red: 1.0, green: 0.62, blue: 0.68) : .clear)
                     .overlay(Circle().stroke(brown.opacity(0.5), lineWidth: 2))
                     .frame(width: 22, height: 22)
             }
         }
         .accessibilityElement()
-        .accessibilityLabel("\(model.state.unlocked.count) / \(Shigusa.allCases.count)")
+        .accessibilityLabel("\(model.state.tasted.count) / \(Shigusa.allCases.count)")
     }
 
     @ViewBuilder
     private func cell(for shigusa: Shigusa) -> some View {
-        let collected = model.state.unlocked.contains(shigusa)
+        let collected = model.state.tasted.contains(shigusa)
         let isNew = sparkling.contains(shigusa)
         ZStack {
             RoundedRectangle(cornerRadius: 18)
@@ -163,6 +163,9 @@ struct ShigusaIcon: View {
         case .sing, .callFriend: BirdFace(mouthOpen: true)
         case .hideBerry: BirdFace(blush: true)
         case .snowPlay, .spin: BirdFace()
+        // 新しい 4 つの絵は仮（Task 5 で差し替え）
+        case .stretch: BirdFace(eyesClosed: true)
+        case .bathe, .dance, .hiccup: BirdFace()
         }
     }
 
@@ -176,6 +179,7 @@ struct ShigusaIcon: View {
         case .spin: ("arrow.trianglehead.clockwise", .orange)
         case .sing: ("music.note", .teal)
         case .callFriend: ("bird.fill", .gray)
+        case .stretch, .bathe, .dance, .hiccup: nil
         }
     }
 }

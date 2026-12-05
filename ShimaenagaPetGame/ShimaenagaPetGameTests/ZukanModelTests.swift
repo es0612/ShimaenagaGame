@@ -34,13 +34,73 @@ struct ZukanModelTests {
         return ZukanModel(store: store, now: { now }, calendar: calendar)
     }
 
-    @Test("木の実 2 個で羽づくろいが演出待ちに積まれる")
-    func berryTwiceQueuesNewPreen() throws {
+    @Test("木の実 2 個で羽づくろいの食べ物が新しく出る（まだ図鑑には載らない）")
+    func berryTwiceQueuesNewFood() throws {
         let model = makeModel(store: try makeStore())
         model.perform(.berry)
         model.perform(.berry)
+        #expect(model.nextPerformance() == .newFood(.preen))
+        #expect(model.newlyUnlocked == [])
+    }
+
+    @Test("食べ物を初めてあげると、図鑑に載る演出が出る")
+    func firstFoodQueuesNewShigusa() throws {
+        let model = makeModel(store: try makeStore())
+        model.perform(.berry)
+        model.perform(.berry)
+        _ = model.nextPerformance()
+        model.perform(.food(.preen))
         #expect(model.nextPerformance() == .shigusa(.preen, isNew: true))
         #expect(model.newlyUnlocked == [.preen])
+    }
+
+    @Test("2 回目からは同じしぐさが isNew なしで出る")
+    func secondFoodRepeatsShigusa() throws {
+        let model = makeModel(store: try makeStore())
+        model.perform(.berry)
+        model.perform(.berry)
+        model.perform(.food(.preen))
+        while model.nextPerformance() != nil {}
+        model.perform(.food(.preen))
+        #expect(model.nextPerformance() == .shigusa(.preen, isNew: false))
+        #expect(model.nextPerformance() == nil)
+    }
+
+    @Test("まだあげていない食べ物の再生は何も積まない")
+    func replayIgnoresUntasted() throws {
+        let model = makeModel(store: try makeStore())
+        model.perform(.berry)
+        model.perform(.berry)
+        while model.nextPerformance() != nil {}
+        let before = model.state
+        model.requestReplay(.preen)
+        #expect(model.nextPerformance() == nil)
+        #expect(model.state.totalNakayoshi == before.totalNakayoshi)
+        #expect(model.state.fed == before.fed)
+    }
+
+    @Test("12 個目を初めてあげるとお祝いが続く")
+    func lastFirstTasteQueuesCelebration() throws {
+        let store = try makeStore()
+        var state = ZukanState.initial
+        state.unlocked = Shigusa.allCases
+        state.fed = Array(Shigusa.allCases.filter { $0 != .hiccup })
+        try store.save(state)
+        let model = makeModel(store: store)
+        model.perform(.food(.hiccup))
+        #expect(model.nextPerformance() == .shigusa(.hiccup, isNew: true))
+        #expect(model.nextPerformance() == .allTasted)
+        #expect(model.nextPerformance() == nil)
+    }
+
+    @Test("onEvent は record が返したイベントを順に受け取る")
+    func onEventReceivesEventsInOrder() throws {
+        let model = makeModel(store: try makeStore())
+        var events: [ZukanEvent] = []
+        model.onEvent = { events.append($0) }
+        model.perform(.berry)
+        model.perform(.berry)
+        #expect(events == [.newFood(.preen)])
     }
 
     @Test("操作のたびに保存される")
@@ -49,7 +109,10 @@ struct ZukanModelTests {
         let model = makeModel(store: store)
         model.perform(.berry)
         model.perform(.berry)
-        #expect(ZukanStore(fileURL: store.fileURL).load().unlocked == [.preen])
+        model.perform(.food(.preen))
+        let loaded = ZukanStore(fileURL: store.fileURL).load()
+        #expect(loaded.unlocked == [.preen])
+        #expect(loaded.fed == [.preen])
     }
 
     @Test("演出は積んだ順に 1 つずつ出てくる")
@@ -57,6 +120,8 @@ struct ZukanModelTests {
         let model = makeModel(store: try makeStore())
         model.perform(.berry)
         model.perform(.berry)
+        _ = model.nextPerformance()
+        model.perform(.food(.preen))
         model.requestReplay(.preen)
         #expect(model.nextPerformance() == .shigusa(.preen, isNew: true))
         #expect(model.nextPerformance() == .shigusa(.preen, isNew: false))
@@ -70,7 +135,7 @@ struct ZukanModelTests {
         model.perform(.berry)
         model.perform(.berry)
         #expect(model.state.unlocked == [.preen])
-        #expect(model.nextPerformance() == .shigusa(.preen, isNew: true))
+        #expect(model.nextPerformance() == .newFood(.preen))
     }
 
     @Test("図鑑を開いたら『新しく載った』は消える")
@@ -78,6 +143,8 @@ struct ZukanModelTests {
         let model = makeModel(store: try makeStore())
         model.perform(.berry)
         model.perform(.berry)
+        model.perform(.food(.preen))
+        #expect(!model.newlyUnlocked.isEmpty)
         model.markZukanSeen()
         #expect(model.newlyUnlocked.isEmpty)
     }

@@ -289,6 +289,9 @@ struct HomeView: View {
             await play(shigusa)
         case .seeYouTomorrow:
             await seeYouTomorrow()
+        case .newFood, .allTasted:
+            // 棚に新しい食べ物が出る演出・お祝いは Task 4・5 で入れる。
+            break
         }
         try? await Task.sleep(for: .milliseconds(300))
     }
@@ -319,6 +322,11 @@ struct HomeView: View {
         case .spin: await spinAround()
         case .sing: await sing()
         case .callFriend: await callFriend()
+        // 新しい 4 つは、本物の動きができるまで v1 の動きを借りる（Task 4 で差し替え）。
+        case .stretch: await puffUp()
+        case .bathe: await snowPlay()
+        case .dance: await spinAround()
+        case .hiccup: await nap()
         }
     }
 

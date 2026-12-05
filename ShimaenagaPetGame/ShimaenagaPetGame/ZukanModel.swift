@@ -11,8 +11,12 @@ import ShimaenagaGameCore
 enum Performance: Equatable {
     /// しぐさを演じる。`isNew` は初めて出たとき（図鑑に載った演出つき）。
     case shigusa(Shigusa, isNew: Bool)
+    /// 新しい食べ物が棚に出た。
+    case newFood(Shigusa)
     /// あくび→うとうと（その日の上限のあと）
     case seeYouTomorrow
+    /// 12 個目を初めてあげたときのお祝い
+    case allTasted
 }
 
 /// 画面と Core のルールをつなぐ。操作のたびに保存し、演出を順番待ちにする。
@@ -20,8 +24,10 @@ enum Performance: Equatable {
 @Observable
 final class ZukanModel {
     private(set) var state: ZukanState
-    /// 図鑑をまだ開いていない、新しく載ったしぐさ（保存しない）。
+    /// 初めてあげて図鑑に載り、まだ図鑑を開いていないしぐさ（保存しない）。
     private(set) var newlyUnlocked: Set<Shigusa> = []
+    /// `record` が返したイベントを 1 つずつ受ける（ログ用。保存しない）。
+    var onEvent: ((ZukanEvent) -> Void)?
 
     private var queue: [Performance] = []
     private let store: ZukanStore
@@ -36,14 +42,22 @@ final class ZukanModel {
     }
 
     func perform(_ interaction: Interaction) {
-        switch state.record(interaction, at: now(), calendar: calendar) {
-        case .none:
-            break
-        case let .newShigusa(shigusa, _):
-            newlyUnlocked.insert(shigusa)
-            queue.append(.shigusa(shigusa, isNew: true))
-        case .seeYouTomorrow:
-            queue.append(.seeYouTomorrow)
+        // 2 回目からの食べ物は、同じしぐさをもう一度見せる（record の前の状態で決める）。
+        if case let .food(shigusa) = interaction, state.tasted.contains(shigusa) {
+            queue.append(.shigusa(shigusa, isNew: false))
+        }
+        for event in state.record(interaction, at: now(), calendar: calendar) {
+            switch event {
+            case let .firstTaste(shigusa, isLast):
+                newlyUnlocked.insert(shigusa)
+                queue.append(.shigusa(shigusa, isNew: true))
+                if isLast { queue.append(.allTasted) }
+            case let .newFood(shigusa):
+                queue.append(.newFood(shigusa))
+            case .seeYouTomorrow:
+                queue.append(.seeYouTomorrow)
+            }
+            onEvent?(event)
         }
         do {
             try store.save(state)
@@ -53,9 +67,9 @@ final class ZukanModel {
         }
     }
 
-    /// 図鑑から、集めたしぐさをもう一度見たいと頼まれた。
+    /// 図鑑から、あげたことのあるしぐさをもう一度見たいと頼まれた。
     func requestReplay(_ shigusa: Shigusa) {
-        guard state.unlocked.contains(shigusa) else { return }
+        guard state.tasted.contains(shigusa) else { return }
         queue.append(.shigusa(shigusa, isNew: false))
     }
 
