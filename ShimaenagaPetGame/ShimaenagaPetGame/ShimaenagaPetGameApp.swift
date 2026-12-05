@@ -21,6 +21,13 @@ struct ShimaenagaPetGameApp: App {
     @Environment(\.scenePhase) private var scenePhase
     /// 前面になってから背面に回るまでの 1 回（背面に回ったときの「何秒遊んだか」用）
     @State private var session = ForegroundSession()
+    /// 今の 1 回が前面になった時刻（遊びの記録の `start`）
+    @State private var foregroundStart = Date()
+    /// 遊びの記録（Application Support の playlog.jsonl）
+    private let playRecordStore = PlayRecordStore(
+        fileURL: (try? PlayRecordStore.defaultFileURL())
+            ?? FileManager.default.temporaryDirectory.appending(path: "playlog.jsonl")
+    )
 
     var body: some Scene {
         WindowGroup {
@@ -31,11 +38,21 @@ struct ShimaenagaPetGameApp: App {
             switch phase {
             case .active:
                 guard session.becameActive() else { return }
+                foregroundStart = Date()
                 model.startForeground()
                 PlayLog.foreground()
             case .background:
                 guard let seconds = session.enteredBackground() else { return }
                 PlayLog.background(model.tally, seconds: seconds)
+                let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+                do {
+                    try playRecordStore.append(
+                        model.makeRecord(start: foregroundStart, seconds: seconds, build: build),
+                        now: Date()
+                    )
+                } catch {
+                    PlayLog.saveFailed(error)
+                }
             default:
                 break
             }

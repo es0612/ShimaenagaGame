@@ -224,4 +224,40 @@ struct ZukanModelTests {
         #expect(model.nextPerformance() == .replay(.nap))
         #expect(model.nextPerformance() == nil)
     }
+
+    @Test("再生が積まれたときだけ、記録の replays に数える")
+    func replayCountedOnlyWhenQueued() throws {
+        let model = makeModel(store: try makeStore())
+        model.perform(.berry)
+        model.perform(.berry)
+        model.perform(.food(.preen))
+        while model.nextPerformance() != nil {}
+        #expect(model.requestReplay(.preen))
+        #expect(!model.requestReplay(.preen))
+        #expect(model.tally.replays[.preen] == 1)
+    }
+
+    @Test("起きたことは tally.events に入る")
+    func eventsGoIntoTally() throws {
+        let model = makeModel(store: try makeStore())
+        model.perform(.berry)
+        model.perform(.berry)
+        #expect(model.tally.events == [.newFood(.preen)])
+    }
+
+    @Test("makeRecord は棚と食べた数と v1 の控えを持つ")
+    func makeRecordCarriesShelfAndTasted() throws {
+        let model = makeModel(store: try makeStore())
+        model.perform(.berry)
+        model.perform(.berry)
+        model.perform(.food(.preen))
+        let start = fixedNow
+        let record = model.makeRecord(start: start, seconds: 200, build: "4")
+        #expect(record.shelf == model.state.unlocked.count)
+        #expect(record.tasted == 1)
+        #expect(record.v1Backup == false)
+        #expect(record.seconds == 200)
+        #expect(record.build == "4")
+        #expect(record.start == start)
+    }
 }

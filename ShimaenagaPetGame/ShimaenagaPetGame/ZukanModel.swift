@@ -63,6 +63,7 @@ final class ZukanModel {
             case .seeYouTomorrow:
                 queue.append(.seeYouTomorrow)
             }
+            tally.note(event)
             onEvent?(event)
         }
         do {
@@ -85,6 +86,7 @@ final class ZukanModel {
         }
         guard !hasQueuedReplay else { return false }
         queue.append(.replay(shigusa))
+        tally.countReplay(shigusa)
         return true
     }
 
@@ -105,6 +107,22 @@ final class ZukanModel {
     /// 前面になったので、集計を新しくする。
     func startForeground() {
         tally = PlayTally()
+    }
+
+    /// v1 の図鑑の控え（`zukan.v1.bak`）があるか（記録の `v1Backup`）。
+    var hasV1Backup: Bool { store.hasV1Backup }
+
+    /// 背面に回るときに残す、遊びの記録 1 行。棚の数と食べた数は今の図鑑から取る。
+    func makeRecord(start: Date, seconds: Int, build: String) -> PlayRecord {
+        PlayRecord(
+            tally: tally,
+            start: start,
+            seconds: seconds,
+            build: build,
+            shelf: state.unlocked.count,
+            tasted: state.tasted.count,
+            v1Backup: hasV1Backup
+        )
     }
 
     func noteZukanOpened() {
