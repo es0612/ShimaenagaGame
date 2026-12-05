@@ -260,4 +260,18 @@ struct ZukanModelTests {
         #expect(record.build == "4")
         #expect(record.start == start)
     }
+
+    @Test("startForeground で再生とイベントの集計も空になる")
+    func startForegroundClearsReplaysAndEvents() throws {
+        let model = makeModel(store: try makeStore())
+        model.perform(.berry)
+        model.perform(.berry)
+        model.perform(.food(.preen))
+        while model.nextPerformance() != nil {}
+        #expect(model.requestReplay(.preen))
+        #expect(!model.tally.events.isEmpty)
+        model.startForeground()
+        #expect(model.tally.replays.isEmpty)
+        #expect(model.tally.events.isEmpty)
+    }
 }

@@ -45,17 +45,25 @@ struct ShimaenagaPetGameApp: App {
                 guard let seconds = session.enteredBackground() else { return }
                 PlayLog.background(model.tally, seconds: seconds)
                 let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
-                do {
-                    try playRecordStore.append(
-                        model.makeRecord(start: foregroundStart, seconds: seconds, build: build),
-                        now: Date()
-                    )
-                } catch {
-                    PlayLog.saveFailed(error)
-                }
+                appendPlayRecord(model.makeRecord(start: foregroundStart, seconds: seconds, build: build))
             default:
                 break
             }
         }
+    }
+
+    /// 背面に回ったあと、アプリが止められる前に記録を書き終える（約 5 秒の猶予のうちに）。
+    private func appendPlayRecord(_ record: PlayRecord) {
+        var task = UIBackgroundTaskIdentifier.invalid
+        task = UIApplication.shared.beginBackgroundTask(withName: "playlog") {
+            // 時間切れ: 書き込みは続けられないので、ここで終わらせる。
+            if task != .invalid { UIApplication.shared.endBackgroundTask(task) }
+        }
+        do {
+            try playRecordStore.append(record, now: Date())
+        } catch {
+            PlayLog.saveFailed(error)
+        }
+        if task != .invalid { UIApplication.shared.endBackgroundTask(task) }
     }
 }
