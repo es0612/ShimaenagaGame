@@ -1,6 +1,6 @@
 # たべものを増やす v2 Implementation Plan
 
-> **ステータス: in-progress（2026-12-05 実装・レビュー済み、ビルド 3 のアップロード前）**
+> **ステータス: validating（2026-12-05 PR #11 をマージし、ビルド 1.0 (3) を TestFlight にアップロード。1 週間の観察〔§3.4 の物差し〕の結果待ち）**
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
