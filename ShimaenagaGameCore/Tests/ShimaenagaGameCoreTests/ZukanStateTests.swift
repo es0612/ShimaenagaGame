@@ -19,28 +19,28 @@ struct ZukanStateTests {
     /// 同じ時刻に同じ操作を n 回して、出たイベントを順に返す。
     @discardableResult
     private func repeatRecord(_ state: inout ZukanState, _ interaction: Interaction, times n: Int, at date: Date) -> [ZukanEvent] {
-        (0..<n).map { _ in state.record(interaction, at: date, calendar: calendar) }
+        (0..<n).flatMap { _ in state.record(interaction, at: date, calendar: calendar) }
     }
 
-    private func newShigusa(in events: [ZukanEvent]) -> [Shigusa] {
-        events.compactMap { if case let .newShigusa(s, _) = $0 { s } else { nil } }
+    private func newFoods(in events: [ZukanEvent]) -> [Shigusa] {
+        events.compactMap { if case let .newFood(s) = $0 { s } else { nil } }
     }
 
     @Test("初日は木の実 2 個で 1 つ目（羽づくろい）が出る")
     func firstShigusaAfterTwoBerries() {
         var state = ZukanState.initial
         let events = repeatRecord(&state, .berry, times: 2, at: at(2026, 12, 1))
-        #expect(events == [.none, .newShigusa(.preen, isLast: false)])
+        #expect(events == [.newFood(.preen)])
     }
 
     @Test("初日の上限は 2 つ")
     func firstDayLimitIsTwo() {
         var state = ZukanState.initial
         let first22 = repeatRecord(&state, .berry, times: 22, at: at(2026, 12, 1))
-        #expect(newShigusa(in: first22) == [.preen, .nap])
-        #expect(first22.last == .newShigusa(.nap, isLast: false))  // 22 個目で 66
+        #expect(newFoods(in: first22) == [.preen, .nap])
+        #expect(first22.last == .newFood(.nap))  // 22 個目で 66
         let next20 = repeatRecord(&state, .berry, times: 20, at: at(2026, 12, 1))
-        #expect(newShigusa(in: next20).isEmpty)
+        #expect(newFoods(in: next20).isEmpty)
         #expect(next20.last == .seeYouTomorrow)  // 42 個目で 126
     }
 
@@ -49,9 +49,9 @@ struct ZukanStateTests {
         var state = ZukanState.initial
         let events = repeatRecord(&state, .berry, times: 42, at: at(2026, 12, 1))
         #expect(events.filter { $0 == .seeYouTomorrow }.count == 1)
-        #expect(events[41] == .seeYouTomorrow)  // 42 個目で今日のなかよしが 126
+        #expect(events.last == .seeYouTomorrow)  // 42 個目で今日のなかよしが 126
         let after = repeatRecord(&state, .berry, times: 30, at: at(2026, 12, 1))
-        #expect(after.allSatisfy { $0 == .none })
+        #expect(after.isEmpty)
     }
 
     @Test("2 日目は、その日のなかよし 60 で出る（持ち越しなし）")
@@ -59,9 +59,9 @@ struct ZukanStateTests {
         var state = ZukanState.initial
         repeatRecord(&state, .berry, times: 80, at: at(2026, 12, 1))
         let nineteen = repeatRecord(&state, .berry, times: 19, at: at(2026, 12, 2))
-        #expect(nineteen.allSatisfy { $0 == .none })
+        #expect(nineteen.isEmpty)
         let twentieth = state.record(.berry, at: at(2026, 12, 2), calendar: calendar)
-        #expect(twentieth == .newShigusa(.snowPlay, isLast: false))
+        #expect(twentieth == [.newFood(.snowPlay)])
     }
 
     @Test("2 日目の上限は 1 つ")
@@ -69,16 +69,16 @@ struct ZukanStateTests {
         var state = ZukanState.initial
         repeatRecord(&state, .berry, times: 22, at: at(2026, 12, 1))
         let events = repeatRecord(&state, .berry, times: 40, at: at(2026, 12, 2))
-        #expect(newShigusa(in: events) == [.snowPlay])
+        #expect(newFoods(in: events) == [.snowPlay])
     }
 
     @Test("地方時の 0:00 で新しい日になる")
     func rollsOverAtLocalMidnight() {
         var state = ZukanState.initial
         let evening = repeatRecord(&state, .berry, times: 22, at: at(2026, 12, 1, 23, 59))
-        #expect(newShigusa(in: evening) == [.preen, .nap])
+        #expect(newFoods(in: evening) == [.preen, .nap])
         let midnight = repeatRecord(&state, .berry, times: 20, at: at(2026, 12, 2, 0, 0))
-        #expect(newShigusa(in: midnight) == [.snowPlay])
+        #expect(newFoods(in: midnight) == [.snowPlay])
         #expect(state.unlocked == [.preen, .nap, .snowPlay])
     }
 
@@ -90,7 +90,7 @@ struct ZukanStateTests {
         #expect(state.unlocked.count == 3)
         let todayBefore = state.todayNakayoshi
         let back = repeatRecord(&state, .berry, times: 20, at: at(2026, 12, 1))
-        #expect(newShigusa(in: back).isEmpty)
+        #expect(newFoods(in: back).isEmpty)
         #expect(back.filter { $0 == .seeYouTomorrow }.count <= 1)
         #expect(state.unlocked.count == 3)
         #expect(state.todayNakayoshi == todayBefore + 60)
@@ -101,7 +101,7 @@ struct ZukanStateTests {
         var state = ZukanState.initial
         let events = repeatRecord(&state, .poke, times: 50, at: at(2026, 12, 1))
         #expect(state.totalNakayoshi == 0)
-        #expect(events.allSatisfy { $0 == .none })
+        #expect(events.isEmpty)
     }
 
     @Test("なかよしの合計は減らない")
@@ -120,19 +120,18 @@ struct ZukanStateTests {
         #expect(state.totalNakayoshi == 3 + 1 + 0 + 3 + 1 + 3)
     }
 
-    @Test("7 日目の 1 つ目が 8 個目（最後）")
-    func eighthIsLast() {
+    @Test("v1 の 8 番目（仲間を呼ぶ声）は 7 日目に新しい食べ物として出る")
+    func eighthIsNewFood() {
         var state = ZukanState.initial
         repeatRecord(&state, .berry, times: 22, at: at(2026, 12, 1))
         for day in 2...6 {
             repeatRecord(&state, .berry, times: 20, at: at(2026, 12, day))
         }
         #expect(state.unlocked.count == 7)
-        #expect(!state.isComplete)
         let events = repeatRecord(&state, .berry, times: 20, at: at(2026, 12, 7))
-        #expect(events.last == .newShigusa(.callFriend, isLast: true))
-        #expect(state.isComplete)
-        #expect(state.unlocked == Shigusa.allCases)
+        #expect(events == [.newFood(.callFriend)])
+        #expect(state.unlocked.count == 8)
+        #expect(!state.isComplete)
     }
 
     @Test("集めたものが allCases の先頭からの並びでなくても、まだ無い最初のしぐさが出て、同じものは出ない (#8)")
@@ -143,26 +142,139 @@ struct ZukanStateTests {
         state.firstPlayDay = DayStamp(year: 2026, month: 11, day: 30)
         state.currentDay = DayStamp(year: 2026, month: 11, day: 30)
         let firstDay = repeatRecord(&state, .berry, times: 20, at: at(2026, 12, 1))
-        #expect(newShigusa(in: firstDay) == [.nap])
+        #expect(newFoods(in: firstDay) == [.nap])
         for day in 2...6 {
             repeatRecord(&state, .berry, times: 20, at: at(2026, 12, day))
         }
         #expect(state.unlocked == [.preen, .snowPlay, .nap, .hideBerry, .puffUp, .spin, .sing, .callFriend])
         #expect(Set(state.unlocked).count == state.unlocked.count)
-        #expect(state.isComplete)
     }
 
-    @Test("そろった後もなかよしは増え、イベントは出ない")
-    func afterCompleteNoMoreEvents() {
+    @Test("食べ物をあげると、なかよしが 3 増える")
+    func foodAddsThree() {
         var state = ZukanState.initial
-        repeatRecord(&state, .berry, times: 22, at: at(2026, 12, 1))
-        for day in 2...7 {
-            repeatRecord(&state, .berry, times: 20, at: at(2026, 12, day))
+        let before = state.totalNakayoshi
+        state.record(.food(.preen), at: at(2026, 12, 1), calendar: calendar)
+        #expect(state.totalNakayoshi == before + 3)
+    }
+
+    @Test("棚に出た食べ物は、あげるまで「あげた」にならない")
+    func newFoodIsNotTastedUntilFed() {
+        var state = ZukanState.initial
+        let events = repeatRecord(&state, .berry, times: 2, at: at(2026, 12, 1))
+        #expect(events == [.newFood(.preen)])
+        #expect(state.tasted.isEmpty)
+        #expect(state.untasted == [.preen])
+        #expect(!state.isComplete)
+    }
+
+    @Test("初めてあげたときだけ firstTaste が出る")
+    func firstTasteOnlyOnce() {
+        var state = ZukanState.initial
+        repeatRecord(&state, .berry, times: 2, at: at(2026, 12, 1))
+        let first = state.record(.food(.preen), at: at(2026, 12, 1), calendar: calendar)
+        #expect(first == [.firstTaste(.preen, isLast: false)])
+        let second = state.record(.food(.preen), at: at(2026, 12, 1), calendar: calendar)
+        #expect(second.isEmpty)
+        #expect(state.fed == [.preen])
+    }
+
+    @Test("初めてあげた操作で次の食べ物も出るときは、firstTaste のあとに newFood")
+    func firstTasteAndNewFoodInOneAction() {
+        var state = ZukanState.initial
+        repeatRecord(&state, .berry, times: 2, at: at(2026, 12, 1))  // preen が棚に、今日 6
+        repeatRecord(&state, .pet, times: 57, at: at(2026, 12, 1))   // 今日 63
+        #expect(state.todayNakayoshi == 63)
+        let events = state.record(.food(.preen), at: at(2026, 12, 1), calendar: calendar)
+        #expect(events == [.firstTaste(.preen, isLast: false), .newFood(.nap)])
+    }
+
+    @Test("棚にない食べ物は、初めてあげたことにならない")
+    func foodNotOnShelfIsNotFirstTaste() {
+        var state = ZukanState.initial
+        state.unlocked = [.preen]
+        let events = state.record(.food(.sing), at: at(2026, 12, 1), calendar: calendar)
+        #expect(!events.contains { if case .firstTaste = $0 { true } else { false } })
+        #expect(state.fed == nil)
+        #expect(state.totalNakayoshi == 3)
+    }
+
+    @Test("v1 の人の棚は「あげた」として固定される")
+    func v1PlayerKeepsShelfAsTasted() {
+        var state = ZukanState.initial
+        state.unlocked = [.preen, .nap, .snowPlay]
+        state.firstPlayDay = DayStamp(year: 2026, month: 11, day: 30)
+        state.currentDay = DayStamp(year: 2026, month: 11, day: 30)
+        #expect(state.fed == nil)
+        #expect(state.tasted == state.unlocked)
+        #expect(state.untasted.isEmpty)
+        let events = repeatRecord(&state, .berry, times: 20, at: at(2026, 12, 1))
+        #expect(events == [.newFood(.hideBerry)])
+        #expect(state.fed == [.preen, .nap, .snowPlay])
+    }
+
+    @Test("v1 で 8 個そろえた人も、9 個目が出て、まだ「そろった」ではない")
+    func v1CompletePlayerGetsNinth() {
+        var state = ZukanState.initial
+        state.unlocked = Array(Shigusa.allCases.prefix(8))
+        state.firstPlayDay = DayStamp(year: 2026, month: 11, day: 30)
+        state.currentDay = DayStamp(year: 2026, month: 11, day: 30)
+        #expect(!state.isComplete)
+        let events = repeatRecord(&state, .berry, times: 20, at: at(2026, 12, 1))
+        #expect(events == [.newFood(.stretch)])
+    }
+
+    @Test("12 個の食べ物を毎日 1 つずつ出してあげると、11 日目に棚がいっぱいになり、12 個目をあげてそろう")
+    func twelveFoodsUntilComplete() {
+        var state = ZukanState.initial
+        var all: [ZukanEvent] = []
+        func feedAll(day: Int) {
+            while let next = state.untasted.first {
+                all += state.record(.food(next), at: at(2026, 12, day), calendar: calendar)
+            }
         }
+        for day in 1...11 {
+            feedAll(day: day)
+            all += repeatRecord(&state, .berry, times: 50, at: at(2026, 12, day))
+            #expect(state.unlocked.count == min(day + 1, 12))
+        }
+        #expect(state.isShelfFull)
+        #expect(!state.isComplete)
+        #expect(state.untasted == [.hiccup])
+        let last = state.record(.food(.hiccup), at: at(2026, 12, 11), calendar: calendar)
+        #expect(last == [.firstTaste(.hiccup, isLast: true)])
+        #expect(state.isComplete)
+        let foods = newFoods(in: all)
+        #expect(Set(foods).count == foods.count)
+        #expect(foods.count == 12)
+    }
+
+    @Test("そろった後は、別の日も含め、なかよしは増えるがイベントは出ない")
+    func afterAllTastedNoMoreEvents() {
+        var state = ZukanState.initial
+        state.unlocked = Shigusa.allCases
+        state.fed = Shigusa.allCases
         #expect(state.isComplete)
         let before = state.totalNakayoshi
-        let events = repeatRecord(&state, .berry, times: 100, at: at(2026, 12, 8))
-        #expect(events.allSatisfy { $0 == .none })
-        #expect(state.totalNakayoshi == before + 300)
+        let sameDay = repeatRecord(&state, .berry, times: 100, at: at(2026, 12, 8))
+        let nextDay = repeatRecord(&state, .berry, times: 100, at: at(2026, 12, 9))
+        let foods = repeatRecord(&state, .food(.preen), times: 10, at: at(2026, 12, 9))
+        #expect(sameDay.isEmpty && nextDay.isEmpty && foods.isEmpty)
+        #expect(state.totalNakayoshi == before + 300 + 300 + 30)
+    }
+
+    @Test("時計が過去に戻っても、あげた食べ物と棚は減らず、新しい食べ物も出ない")
+    func clockMovedBackKeepsFed() {
+        var state = ZukanState.initial
+        repeatRecord(&state, .berry, times: 22, at: at(2026, 12, 1))
+        repeatRecord(&state, .berry, times: 20, at: at(2026, 12, 2))
+        state.record(.food(.preen), at: at(2026, 12, 2), calendar: calendar)
+        let fedBefore = state.fed
+        let unlockedBefore = state.unlocked
+        #expect(fedBefore == [.preen])
+        let back = repeatRecord(&state, .berry, times: 20, at: at(2026, 12, 1))
+        #expect(newFoods(in: back).isEmpty)
+        #expect(state.fed == fedBefore)
+        #expect(state.unlocked == unlockedBefore)
     }
 }

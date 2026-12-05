@@ -5,11 +5,12 @@
 
 import Foundation
 
-/// 1 回の操作の結果。
+/// 1 回の操作で出たこと。1 回の操作で複数出ることがある（出る順は firstTaste → newFood）。
 public enum ZukanEvent: Equatable, Sendable {
-    case none
-    /// 新しいしぐさが出て図鑑に載った。`isLast` は 8 個目。
-    case newShigusa(Shigusa, isLast: Bool)
+    /// 新しい食べ物が棚に出た。
+    case newFood(Shigusa)
+    /// 食べ物を初めてあげて、しぐさが図鑑に載った。`isLast` は全部そろった（12 個目）。
+    case firstTaste(Shigusa, isLast: Bool)
     /// その日の上限まで出たあとに、次の段に届いた（1 日 1 回）。
     case seeYouTomorrow
 }
@@ -18,22 +19,35 @@ public enum ZukanEvent: Equatable, Sendable {
 public struct ZukanState: Codable, Equatable, Sendable {
     public var totalNakayoshi: Int
     public var todayNakayoshi: Int
+    /// 棚に出た食べ物（v1 では「集めたしぐさ」）。キー名と形は v1 のまま。
     public var unlocked: [Shigusa]
+    /// 初めてあげた食べ物。v1 の保存データには無いので省略可能（nil のときは `unlocked` と同じ扱い）。
+    public var fed: [Shigusa]?
     public var firstPlayDay: DayStamp?
     public var currentDay: DayStamp?
     public var unlockedToday: Int
     public var saidSeeYouTomorrowToday: Bool
 
     public static let initial = ZukanState(
-        totalNakayoshi: 0, todayNakayoshi: 0, unlocked: [],
+        totalNakayoshi: 0, todayNakayoshi: 0, unlocked: [], fed: nil,
         firstPlayDay: nil, currentDay: nil, unlockedToday: 0, saidSeeYouTomorrowToday: false
     )
 
-    public var isComplete: Bool { unlocked.count >= Shigusa.allCases.count }
+    /// 初めてあげた食べ物（図鑑に載ったしぐさ）。`fed` が無い v1 のデータでは棚と同じ。
+    public var tasted: [Shigusa] { fed ?? unlocked }
 
-    /// 1 回の操作を記録し、出たイベントを返す。1 回で出るしぐさは最大 1 つ。
+    /// 棚にあって、まだあげていない食べ物（棚に出た順）。
+    public var untasted: [Shigusa] { unlocked.filter { !tasted.contains($0) } }
+
+    /// 12 個すべてが棚に出た。
+    public var isShelfFull: Bool { unlocked.count >= Shigusa.allCases.count }
+
+    /// 「集めた」は初めてあげた数で数える。
+    public var isComplete: Bool { tasted.count >= Shigusa.allCases.count }
+
+    /// 1 回の操作を記録し、出たイベントを返す。新しい食べ物は 1 回で最大 1 つ。
     @discardableResult
-    public mutating func record(_ interaction: Interaction, at now: Date, calendar: Calendar) -> ZukanEvent {
+    public mutating func record(_ interaction: Interaction, at now: Date, calendar: Calendar) -> [ZukanEvent] {
         let today = DayStamp(date: now, calendar: calendar)
         if firstPlayDay == nil { firstPlayDay = today }
         if currentDay.map({ today > $0 }) ?? true {
@@ -48,29 +62,41 @@ public struct ZukanState: Codable, Equatable, Sendable {
         totalNakayoshi += points
         todayNakayoshi += points
 
-        if isComplete { return .none }
+        var events: [ZukanEvent] = []
+
+        // 棚にある食べ物を初めてあげたとき、しぐさが図鑑に載る。
+        if case let .food(shigusa) = interaction, unlocked.contains(shigusa), !tasted.contains(shigusa) {
+            fed = tasted + [shigusa]
+            events.append(.firstTaste(shigusa, isLast: isComplete))
+        }
+
+        // 棚がいっぱいなら、新しい食べ物も「またあしたね」も出さない。
+        if isShelfFull { return events }
 
         let isFirstDay = currentDay == firstPlayDay
         let limit = ZukanRules.dailyLimit(isFirstDay: isFirstDay)
         if unlockedToday < limit {
             guard todayNakayoshi >= ZukanRules.threshold(unlockIndexToday: unlockedToday, isFirstDay: isFirstDay) else {
-                return .none
+                return events
             }
-            // 「allCases のうち、まだ集めていない最初のもの」。集めたものが allCases の先頭からの並びでなくても
-            // （後の版でしぐさを途中に足す・並べ替えるなど）、同じしぐさを 2 回出さない（#8）。
+            // 「allCases のうち、まだ棚に出していない最初のもの」。棚の並びが allCases の先頭からでなくても
+            // （後の版でしぐさを途中に足す・並べ替えるなど）、同じ食べ物を 2 回出さない（#8）。
             guard let next = Shigusa.allCases.first(where: { !unlocked.contains($0) }) else {
-                return .none
+                return events
             }
+            // v1 で見たしぐさは「あげた」として固定してから、新しい食べ物を棚に足す。
+            if fed == nil { fed = unlocked }
             unlocked.append(next)
             unlockedToday += 1
-            return .newShigusa(next, isLast: isComplete)
+            events.append(.newFood(next))
+            return events
         }
 
         if !saidSeeYouTomorrowToday,
            todayNakayoshi >= ZukanRules.threshold(unlockIndexToday: limit, isFirstDay: isFirstDay) {
             saidSeeYouTomorrowToday = true
-            return .seeYouTomorrow
+            events.append(.seeYouTomorrow)
         }
-        return .none
+        return events
     }
 }
