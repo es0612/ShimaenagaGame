@@ -1,6 +1,6 @@
 # たべものを増やす v2 Implementation Plan
 
-> **ステータス: validating（2026-12-05 PR #11 をマージし、ビルド 1.0 (3) を TestFlight にアップロード。1 週間の観察〔§3.4 の物差し〕の結果待ち）**
+> **ステータス: validating（2026-12-05 PR #11 をマージし、ビルド 1.0 (3) を TestFlight にアップロード。観察〔§3.4 の物差し〕の結果待ち。12-08 に、締め方を日付から記録の量に変えた〔§3.4〕）**
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

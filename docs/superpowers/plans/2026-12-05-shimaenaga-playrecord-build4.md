@@ -1,6 +1,6 @@
 # ビルド 4 遊びの記録 Implementation Plan
 
-> **ステータス: validating（2026-12-06 Task 1〜6 Step 5 まで済み: 実機チェック・PR #14 マージ・1.0 (4) を TestFlight にアップロード〔`Upload succeeded`。ASC の処理は未確認〕・Issue #5 にコメント。残りは Step 7 のオーナーの書き出しと、1 行目での引き継ぎの確認）**
+> **ステータス: validating（2026-12-06 Task 1〜6 Step 5 まで済み: 実機チェック・PR #14 マージ・1.0 (4) を TestFlight にアップロード〔`Upload succeeded`。ASC の処理は未確認〕・Issue #5 にコメント。Step 7 の引き継ぎは 12-06 に確認した〔Issue #5〕。設計書 §7 の 1 つ目の物差しは 12-08 に成り立ち、2 つ目は測っていない。スイッチャーで閉じた回は 12-08 に実機で 1 行書かれた〔#17 は close〕）**
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
