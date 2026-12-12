@@ -1,6 +1,6 @@
 # ビルド 5 なかよしの持ち越しと段 20 点 Implementation Plan
 
-> **ステータス: in-progress（2026-12-13 にオーナーが計画を確認し、「この会話の Claude が実装し、最後に別の目で全体を見直す」を選んだ）**
+> **ステータス: in-progress（2026-12-13 にオーナーが計画を確認し、「この会話の Claude が実装し、最後に別の目で全体を見直す」を選んだ。Task 1〜3 は PR #21。Task 4〔配信と引き継ぎの確かめ〕はマージとオーナーの確認の後）**
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -59,7 +59,7 @@
 **Interfaces:**
 - Produces: `ZukanRules.threshold(unlockIndexToday: Int, isFirstDay: Bool) -> Int`（名前と引数は今のまま。意味は「前の食べ物が出てから要る進み」。初日 index 0 → 6、初日 index 1 以上 → 60、初日でない → 20）。`ZukanState.record(_:at:calendar:) -> [ZukanEvent]`（名前と型は今のまま）。
 
-- [ ] **Step 1: 受け入れテストを書く**（`ZukanStoreTests`。12-12 にオーナーの iPhone から読んだ `zukan.json` そのまま）
+- [x] **Step 1: 受け入れテストを書く**（`ZukanStoreTests`。12-12 にオーナーの iPhone から読んだ `zukan.json` そのまま）
 
 ```swift
 /// 2026-12-12 に TestFlight 1.0 (4) の iPhone から読んだ zukan.json そのまま（v1 の形・進み 41・最後は 12-06）。
@@ -109,7 +109,7 @@ func build4DeviceFileCarriesOver() throws {
 }
 ```
 
-- [ ] **Step 2: ルールのテストを書く**（`ZukanStateTests` の末尾。`afterFirstDay()` は「12-01 に木の実 42 個」をあげた状態を返す private の helper として足す）
+- [x] **Step 2: ルールのテストを書く**（`ZukanStateTests` の末尾。`afterFirstDay()` は「12-01 に木の実 42 個」をあげた状態を返す private の helper として足す）
 
 ```swift
 @Test("2 日目以降は、20 点（あげる 7 回目）で出て、進みは 0 に戻る")
@@ -178,16 +178,16 @@ func clockBackBeforeLimitUnlocksAtMostOne() {
 }
 ```
 
-- [ ] **Step 3: 落ちることを確かめる**
+- [x] **Step 3: 落ちることを確かめる**
 
 Run: `cd ShimaenagaGameCore && swift test 2>&1 | tail -30`
 Expected: Step 1・2 の 8 つが失敗（`afterFirstDay()` 以外のコンパイルエラーは無い）。
 
-- [ ] **Step 4: `ZukanRules.threshold` の値を変える**
+- [x] **Step 4: `ZukanRules.threshold` の値を変える**
 
 `isFirstDay ? (unlockIndexToday == 0 ? 6 : 60) : 20`。説明のコメントを「前の食べ物（か、その日の始め）からの進みに要る点」に直す。
 
-- [ ] **Step 5: `ZukanState.record` を直す**
+- [x] **Step 5: `ZukanState.record` を直す**
 
 決めること（体は任せる）:
 - 新しい日になったとき（`today > currentDay`）: 前の日が上限まで出ていたら（`unlockedToday >= ZukanRules.dailyLimit(isFirstDay: 前の日が初日か)`）`todayNakayoshi = 0`。出ていなければ残す。`currentDay` が nil（初めて）のときは今のまま。`unlockedToday`・`saidSeeYouTomorrowToday` は今までどおり戻す。
@@ -197,7 +197,7 @@ Expected: Step 1・2 の 8 つが失敗（`afterFirstDay()` 以外のコンパ�
 - 「またあしたね」は、上限まで出た後に `todayNakayoshi >= ZukanRules.threshold(unlockIndexToday: limit, isFirstDay:)` で 1 日 1 回（式は今のまま）。
 - `todayNakayoshi` の説明のコメントを「前の食べ物が出てからの進み。キー名は v1 のまま」に直す。
 
-- [ ] **Step 6: 旧ルール前提のテストを直す**（意味を変えず、数字だけ新ルールに合わせる）
+- [x] **Step 6: 旧ルール前提のテストを直す**（意味を変えず、数字だけ新ルールに合わせる）
 
 | テスト | 直すところ |
 | --- | --- |
@@ -210,12 +210,12 @@ Expected: Step 1・2 の 8 つが失敗（`afterFirstDay()` 以外のコンパ�
 | `ZukanStoreTests.v1FileThenNewFoodSavesFed` | 木の実 20 個 → 「6 個は出ない、7 個目で `[.newFood(.hideBerry)]`」。保存と読み戻しの確かめは変えない（Review Focus 1） |
 | `ZukanStoreTests.v1FileDailySaveLoadUntilComplete` | コメントの「その日 120」だけ直す。確かめは変えない |
 
-- [ ] **Step 7: 全部通ることを確かめる**
+- [x] **Step 7: 全部通ることを確かめる**
 
 Run: `cd ShimaenagaGameCore && swift test 2>&1 | tail -15`
 Expected: `Test run with N tests … passed`（失敗 0）。初日のテスト（`firstShigusaAfterTwoBerries`・`firstDayLimitIsTwo`）と `twelveFoodsUntilComplete`・`dailySaveLoadUntilComplete`・v1／v2 の形のテストは、書き換えずに通っていること。
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add ShimaenagaGameCore/Sources/ShimaenagaGameCore/ZukanRules.swift ShimaenagaGameCore/Sources/ShimaenagaGameCore/ZukanState.swift ShimaenagaGameCore/Tests/ShimaenagaGameCoreTests/ZukanStateTests.swift ShimaenagaGameCore/Tests/ShimaenagaGameCoreTests/ZukanStoreTests.swift
@@ -233,7 +233,7 @@ git commit -m "feat: 届かなかったなかよしを持ち越し、段を 20 �
 **Interfaces:**
 - Consumes: Task 1 の `ZukanState.record`（`ZukanModel.perform` から呼ばれる。アプリのコードは変えない）。
 
-- [ ] **Step 1: 端末のファイルから演出が積まれるテストを足す**（Task 1 が済んでいれば、アプリのコードを変えずに通る。画面まで届くことの確かめ）
+- [x] **Step 1: 端末のファイルから演出が積まれるテストを足す**（Task 1 が済んでいれば、アプリのコードを変えずに通る。画面まで届くことの確かめ）
 
 ```swift
 @Test("ビルド 4 の端末のファイルから、つつくでは何も積まれず、1 回あげると新しい食べ物の演出が積まれる")
@@ -257,18 +257,18 @@ func build4FileQueuesNewFoodOnFirstFeed() throws {
 }
 ```
 
-- [ ] **Step 2: ビルド番号を 5 にする**。`grep -c 'CURRENT_PROJECT_VERSION = 5;' ShimaenagaPetGame/ShimaenagaPetGame.xcodeproj/project.pbxproj` が 6、`= 4;` が 0。
+- [x] **Step 2: ビルド番号を 5 にする**。`grep -c 'CURRENT_PROJECT_VERSION = 5;' ShimaenagaPetGame/ShimaenagaPetGame.xcodeproj/project.pbxproj` が 6、`= 4;` が 0。
 
-- [ ] **Step 3: アプリテストを通す**
+- [x] **Step 3: アプリテストを通す**
 
 Run: Global Constraints のアプリテストのコマンド
 Expected: `** TEST SUCCEEDED **`。`ZukanModelTests` の既存のテストは書き換えずに通る（どれも初日の中の動きで、初日の段は変えていないため。落ちたら、直す前に理由を報告する）。
 
-- [ ] **Step 4: Simulator で引き継ぎを見る**（`ios-simulator-app-verification` スキル）。Step 1 と同じ JSON を `xcrun simctl get_app_container <udid> com.asapapalab.ShimaenagaPetGame data` の `Library/Application Support/zukan.json` に置いて起動し、スクリーンショットで棚に「いつもの木の実＋ 4 つ＋？」が並ぶことを見る。その後、UI テストに座標タップ 1 回（空の中央）と 6 秒待ちを足して手元で 1 回だけ流し、同じ `zukan.json` の `unlocked` が 5 つ・`todayNakayoshi` が 0 になり、スクリーンショットの棚に 5 つ目が出ていることを見る（UI テストは CI では回さない。入れ物が消えないよう、`build-for-testing` → `simctl install` → JSON を置く → `test-without-building` の順にする）。
+- [x] **Step 4: Simulator で引き継ぎを見る**（`ios-simulator-app-verification` スキル）。Step 1 と同じ JSON を `xcrun simctl get_app_container <udid> com.asapapalab.ShimaenagaPetGame data` の `Library/Application Support/zukan.json` に置いて起動し、スクリーンショットで棚に「いつもの木の実＋ 4 つ＋？」が並ぶことを見る。その後、UI テストに座標タップ 1 回（空の中央）と 6 秒待ちを足して手元で 1 回だけ流し、同じ `zukan.json` の `unlocked` が 5 つ・`todayNakayoshi` が 0 になり、スクリーンショットの棚に 5 つ目が出ていることを見る（UI テストは CI では回さない。入れ物が消えないよう、`build-for-testing` → `simctl install` → JSON を置く → `test-without-building` の順にする）。
 
-- [ ] **Step 5: `scripts/testflight-upload.sh --dry-run` を通す**（archive まで。アップロードはしない）。
+- [x] **Step 5: `scripts/testflight-upload.sh --dry-run` を通す**（archive まで。アップロードはしない）。
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add ShimaenagaPetGame/ShimaenagaPetGame.xcodeproj/project.pbxproj ShimaenagaPetGame/ShimaenagaPetGameTests/ZukanModelTests.swift ShimaenagaPetGame/ShimaenagaPetGameUITests/ShimaenagaPetGameUITests.swift
@@ -279,9 +279,9 @@ git commit -m "chore: ビルド 5（端末のファイルからの引き継ぎ�
 
 ### Task 3: PR
 
-- [ ] **Step 1**: 設計書とこの計画のステータスを直す（設計書は in-progress のまま、計画は in-progress に）。
-- [ ] **Step 2**: PR を作る。本文に「変えたルール・直したテストの一覧・Simulator のスクリーンショット 2 枚・確かめていないこと（実機・アクセスガイド）」を書く。`Refs #5 #13`（`Closes` は使わない。#13 の 1 項目目〔0 点の操作で次の食べ物が出る〕は、この PR で起きなくなることを本文に書く）。
-- [ ] **Step 3**: `gh pr checks` で `test` が一覧に出て pass になっているのを読む。マージはオーナーに選択式で確認してから。
+- [x] **Step 1**: 設計書とこの計画のステータスを直す（設計書は in-progress のまま、計画は in-progress に）。
+- [x] **Step 2**: PR を作る。本文に「変えたルール・直したテストの一覧・Simulator のスクリーンショット 2 枚・確かめていないこと（実機・アクセスガイド）」を書く。`Refs #5 #13`（`Closes` は使わない。#13 の 1 項目目〔0 点の操作で次の食べ物が出る〕は、この PR で起きなくなることを本文に書く）。
+- [x] **Step 3**: `gh pr checks` で `test` が一覧に出て pass になっているのを読む。マージはオーナーに選択式で確認してから。
 
 ---
 

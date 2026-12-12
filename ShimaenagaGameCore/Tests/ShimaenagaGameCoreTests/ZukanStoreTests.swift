@@ -157,8 +157,11 @@ struct ZukanStoreTests {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Tokyo")!
         let nextDay = calendar.date(from: DateComponents(year: 2026, month: 11, day: 30, hour: 10))!
-        let events = (0..<20).flatMap { _ in state.record(.berry, at: nextDay, calendar: calendar) }
-        #expect(events.count == 1)
+        // v1 のファイルは「上限まで出た日」の進み（66）を持つ。次の日は 0 から数え、1 回目では出ない
+        let six = (0..<6).flatMap { _ in state.record(.berry, at: nextDay, calendar: calendar) }
+        #expect(six.isEmpty)
+        let seventh = state.record(.berry, at: nextDay, calendar: calendar)
+        #expect(seventh == [.newFood(.hideBerry)])
         try store.save(state)
 
         let reloaded = ZukanStore(fileURL: url).load()
@@ -229,7 +232,7 @@ struct ZukanStoreTests {
         #expect(play.state.fed == Shigusa.allCases)
 
         // そろった次の日は、新しい食べ物も「またあしたね」も出ない。
-        // 「またあしたね」の段（その日 120）に届くよう、先に木の実を 10 個あげておく（合計 129）
+        // 「またあしたね」の段（進み 20）を超えるよう、先に木の実を 10 個あげておく
         let extra = (0..<10).flatMap { _ in play.give(.berry, day: day + 1) }
         let after = try play.playDayAfterComplete(day: day + 1)
         #expect(play.state.todayNakayoshi >= ZukanRules.threshold(unlockIndexToday: 1, isFirstDay: false))
@@ -237,6 +240,54 @@ struct ZukanStoreTests {
         #expect(!afterEvents.contains { if case .newFood = $0 { true } else { false } })
         #expect(!afterEvents.contains(.seeYouTomorrow))
         #expect(play.state.isComplete)
+    }
+
+    // MARK: - ビルド 5: 持ち越しと段 20 点（設計書 2026-12-13）
+
+    /// 2026-12-12 に TestFlight 1.0 (4) の iPhone から読んだ zukan.json そのまま（v1 の形・進み 41・最後は 12-06）。
+    private static let build4Device1212 = """
+        {"saidSeeYouTomorrowToday":false,"unlocked":["preen","nap","snowPlay","hideBerry"],"unlockedToday":0,\
+        "todayNakayoshi":41,"totalNakayoshi":501,"currentDay":{"year":2026,"day":6,"month":12},\
+        "firstPlayDay":{"year":2026,"day":29,"month":11}}
+        """
+
+    @Test("ビルド 4 の端末のファイル: 何日空いても 41 点が残り、1 回あげると出る。翌日・翌々日は 0 から 7 回目で出る")
+    func build4DeviceFileCarriesOver() throws {
+        let url = try writeFile(Self.build4Device1212)
+        let calendar = TwelveFoodsPlay.calendar
+        func day(_ d: Int) -> Date { calendar.date(from: DateComponents(year: 2026, month: 12, day: d, hour: 10))! }
+        func reload(_ state: ZukanState) throws -> ZukanState {
+            try ZukanStore(fileURL: url).save(state)
+            return ZukanStore(fileURL: url).load()
+        }
+        var state = ZukanStore(fileURL: url).load()
+        #expect(state.todayNakayoshi == 41)
+        #expect(state.fed == nil)
+
+        // 12-13: つつく・なでるでは出ない。1 回あげると出る
+        #expect(state.record(.poke, at: day(13), calendar: calendar).isEmpty)
+        #expect(state.record(.pet, at: day(13), calendar: calendar).isEmpty)
+        #expect(state.record(.food(.preen), at: day(13), calendar: calendar) == [.newFood(.puffUp)])
+        #expect(state.fed == [.preen, .nap, .snowPlay, .hideBerry])
+        #expect(state.todayNakayoshi == 0)
+        #expect(state.totalNakayoshi == 505)
+        state = try reload(state)
+
+        // 同じ日: 出た食べ物をあげる → 20 点で「またあしたね」が 1 回
+        #expect(state.record(.food(.puffUp), at: day(13), calendar: calendar) == [.firstTaste(.puffUp, isLast: false)])
+        #expect((0..<5).flatMap { _ in state.record(.berry, at: day(13), calendar: calendar) }.isEmpty)
+        #expect(state.record(.berry, at: day(13), calendar: calendar) == [.seeYouTomorrow])
+        #expect((0..<20).flatMap { _ in state.record(.berry, at: day(13), calendar: calendar) }.isEmpty)
+        state = try reload(state)
+
+        // 翌日・翌々日: 0 から。6 回は出ず、7 回目で出る
+        for (d, food) in [(14, Shigusa.spin), (15, Shigusa.sing)] {
+            #expect((0..<6).flatMap { _ in state.record(.berry, at: day(d), calendar: calendar) }.isEmpty)
+            #expect(state.record(.berry, at: day(d), calendar: calendar) == [.newFood(food)])
+            state = try reload(state)
+        }
+        #expect(state.unlocked.count == 7)
+        #expect(state.tasted == [.preen, .nap, .snowPlay, .hideBerry, .puffUp])
     }
 
     // MARK: - v1 のファイルの控え（ビルド 1.0 (2) に戻したときに図鑑を戻せるように）
