@@ -1,7 +1,7 @@
 # ビルド 5: なかよしを持ち越し、段を下げる（設計・短）
 
 - 日付: 2026-12-13
-- ステータス: in-progress（2026-12-13 にオーナーが設計を承認。実装はこれから）
+- ステータス: in-progress（2026-12-13 にオーナーが設計を承認。実装は PR #21。TestFlight への配信と実機での確かめはこれから）
 - 前の設計書: `2026-11-28-shimaenaga-zukan-design.md`（v1）、`2026-12-05-shimaenaga-tabemono-v2-design.md`（v2）、`2026-12-05-shimaenaga-playrecord-build4-design.md`（ビルド 4）。この設計書で変えると書いたもの以外は、そのまま使う
 - 関係する Issue: #5（12-12 の読み取りのコメント）、#13、#19
 
