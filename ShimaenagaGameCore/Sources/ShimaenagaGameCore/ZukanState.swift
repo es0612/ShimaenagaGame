@@ -18,6 +18,8 @@ public enum ZukanEvent: Equatable, Sendable {
 /// 図鑑の進み具合。保存するのはこの値だけ。
 public struct ZukanState: Codable, Equatable, Sendable {
     public var totalNakayoshi: Int
+    /// 次の食べ物までの進み。前の食べ物が出てから貯めたなかよしで、届かなかった分は次に遊ぶ日まで残る。
+    /// キー名は v1 のまま（v1・ビルド 4 までは「その日のなかよし」だった）。
     public var todayNakayoshi: Int
     /// 棚に出た食べ物（v1 では「集めたしぐさ」）。キー名と形は v1 のまま。
     public var unlocked: [Shigusa]
@@ -52,8 +54,12 @@ public struct ZukanState: Codable, Equatable, Sendable {
         if firstPlayDay == nil { firstPlayDay = today }
         if currentDay.map({ today > $0 }) ?? true {
             // 新しい日。時計が過去に戻ったとき（today < currentDay）は数え直さない。
+            // 前の日に上限まで出ていたら、進みは 0 から。届かなかった日の進みは、そのまま残す。
+            if currentDay != nil,
+               unlockedToday >= ZukanRules.dailyLimit(isFirstDay: currentDay == firstPlayDay) {
+                todayNakayoshi = 0
+            }
             currentDay = today
-            todayNakayoshi = 0
             unlockedToday = 0
             saidSeeYouTomorrowToday = false
         }
@@ -73,6 +79,12 @@ public struct ZukanState: Codable, Equatable, Sendable {
         // 棚がいっぱいなら、新しい食べ物も「またあしたね」も出さない。
         if isShelfFull { return events }
 
+        // 新しい食べ物と「またあしたね」が出るのは、あげたときだけ（つつく・なでるでは出ない）。
+        switch interaction {
+        case .berry, .food: break
+        case .pet, .poke: return events
+        }
+
         let isFirstDay = currentDay == firstPlayDay
         let limit = ZukanRules.dailyLimit(isFirstDay: isFirstDay)
         if unlockedToday < limit {
@@ -88,6 +100,7 @@ public struct ZukanState: Codable, Equatable, Sendable {
             if fed == nil { fed = unlocked }
             unlocked.append(next)
             unlockedToday += 1
+            todayNakayoshi = 0
             events.append(.newFood(next))
             return events
         }

@@ -10,11 +10,12 @@ public enum ZukanRules {
         isFirstDay ? 2 : 1
     }
 
-    /// その日 `unlockIndexToday` 番目（0 始まり）のしぐさに必要な、その日のなかよし。
-    /// 初日は 6（木の実 2 個・1 分以内）から、以降は 60 ずつ（木の実 20 個・1 個約 2.5 秒で約 1 分）。
-    /// `unlockIndexToday` が上限と同じときの値は「またあしたね」を出す値として使う。
+    /// その日 `unlockIndexToday` 番目（0 始まり）の食べ物に必要な進み（設計書 2026-12-13 §3）。
+    /// 進みは、前の食べ物が出てから（まだ出ていなければ、届かなかった日から続けて）貯めたなかよし。
+    /// 初日は 1 つ目が 6（木の実 2 個）、2 つ目が 60。2 日目以降は 20（あげる 7 回）。
+    /// `unlockIndexToday` が上限と同じときの値は「またあしたね」を出す値として使う（初日 60・以降 20）。
     public static func threshold(unlockIndexToday: Int, isFirstDay: Bool) -> Int {
-        let start = isFirstDay ? 6 : 60
-        return start + unlockIndexToday * 60
+        guard isFirstDay else { return 20 }
+        return unlockIndexToday == 0 ? 6 : 60
     }
 }
