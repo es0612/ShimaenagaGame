@@ -274,4 +274,25 @@ struct ZukanModelTests {
         #expect(model.tally.replays.isEmpty)
         #expect(model.tally.events.isEmpty)
     }
+
+    @Test("ビルド 4 の端末のファイルから、つつくでは何も積まれず、1 回あげると新しい食べ物の演出が積まれる")
+    func build4FileQueuesNewFoodOnFirstFeed() throws {
+        let store = try makeStore()
+        // 2026-12-12 に TestFlight 1.0 (4) の iPhone から読んだ zukan.json そのまま（進み 41・最後は 12-06）
+        let json = """
+            {"saidSeeYouTomorrowToday":false,"unlocked":["preen","nap","snowPlay","hideBerry"],"unlockedToday":0,\
+            "todayNakayoshi":41,"totalNakayoshi":501,"currentDay":{"year":2026,"day":6,"month":12},\
+            "firstPlayDay":{"year":2026,"day":29,"month":11}}
+            """
+        try Data(json.utf8).write(to: store.fileURL)
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 13, hour: 10))!
+        let model = ZukanModel(store: store, now: { now }, calendar: calendar)
+        model.perform(.poke)
+        #expect(model.nextPerformance() == nil)
+        model.perform(.food(.preen))
+        #expect(model.nextPerformance() == .shigusa(.preen, isNew: false))
+        #expect(model.nextPerformance() == .newFood(.puffUp))
+        #expect(model.tally.events == [.newFood(.puffUp)])
+        #expect(ZukanStore(fileURL: store.fileURL).load().unlocked.count == 5)
+    }
 }
