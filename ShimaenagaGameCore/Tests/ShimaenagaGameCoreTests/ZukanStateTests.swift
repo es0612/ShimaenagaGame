@@ -44,9 +44,9 @@ struct ZukanStateTests {
         }
         #expect(perCall.flatMap { $0 }.filter { if case .newFood = $0 { true } else { false } } == [.newFood(.preen), .newFood(.nap)])
         #expect(perCall[1] == [.newFood(.preen)])  // 2 個目で 6
-        #expect(perCall[21] == [.newFood(.nap)])  // 22 個目で 66
+        #expect(perCall[21] == [.newFood(.nap)])  // 22 個目（1 つ目が出てから 60）
         #expect(perCall[..<41].allSatisfy { !$0.contains(.seeYouTomorrow) })
-        #expect(perCall[41] == [.seeYouTomorrow])  // 42 個目で 126
+        #expect(perCall[41] == [.seeYouTomorrow])  // 42 個目（2 つ目が出てから 60）
     }
 
     @Test("上限のあと、またあしたねは 1 日 1 回だけ")
@@ -337,6 +337,16 @@ struct ZukanStateTests {
         var state = afterFirstDay()
         repeatRecord(&state, .berry, times: 24, at: at(2026, 12, 2))  // 7 回目で出て、残り 17 回ぶん
         #expect(state.unlocked.count == 3)
+        #expect(repeatRecord(&state, .berry, times: 6, at: at(2026, 12, 3)).isEmpty)
+        #expect(state.record(.berry, at: at(2026, 12, 3), calendar: calendar) == [.newFood(.hideBerry)])
+    }
+
+    @Test("出た後の短い残り（またあしたねの前）も、翌日に持ち越さない")
+    func leftoverBeforeSeeYouTomorrowIsDropped() {
+        var state = afterFirstDay()
+        let day2 = repeatRecord(&state, .berry, times: 11, at: at(2026, 12, 2))  // 7 回目で出て、残り 4 回で 12 点
+        #expect(day2 == [.newFood(.snowPlay)])
+        #expect(state.todayNakayoshi == 12)
         #expect(repeatRecord(&state, .berry, times: 6, at: at(2026, 12, 3)).isEmpty)
         #expect(state.record(.berry, at: at(2026, 12, 3), calendar: calendar) == [.newFood(.hideBerry)])
     }

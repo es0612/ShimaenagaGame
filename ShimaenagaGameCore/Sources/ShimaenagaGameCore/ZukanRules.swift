@@ -3,7 +3,7 @@
 //  ShimaenagaGameCore
 //
 
-/// 段の値と 1 日の上限（設計書 2026-11-28 §3.2）。
+/// 段の値と 1 日の上限（1 日の上限は設計書 2026-11-28 §3.2 のまま。段は設計書 2026-12-13 §3 で変えた）。
 public enum ZukanRules {
     /// その日に出せる新しいしぐさの数。初日 2・2 日目から 1。
     public static func dailyLimit(isFirstDay: Bool) -> Int {
