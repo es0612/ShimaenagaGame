@@ -1,6 +1,6 @@
 # ビルド 5 なかよしの持ち越しと段 20 点 Implementation Plan
 
-> **ステータス: in-progress（2026-12-13 にオーナーが計画を確認し、「この会話の Claude が実装し、最後に別の目で全体を見直す」を選んだ。Task 1〜3 は PR #21。Task 4〔配信と引き継ぎの確かめ〕はマージとオーナーの確認の後）**
+> **ステータス: validating（Task 1〜3 は PR #21 で 2026-12-13 にマージ。Task 4 は、アップロード・引き継ぎの読み取り・Issue #5 へのコメントまで済み。残りはアクセスガイドの確かめ〔次に子どもに渡すとき〕と、12-26 ごろの読み取り）**
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -287,7 +287,7 @@ git commit -m "chore: ビルド 5（端末のファイルからの引き継ぎ�
 
 ### Task 4: 配信と引き継ぎの確かめ（マージの後・オーナーの確認の後）
 
-- [ ] **Step 1: アクセスガイドの確かめ（ビルド 4 のままでもできる）**。オーナーが、アクセスガイドでシマエナガを開き、**鳥に触らずに**時間制限が切れるまで待つ。Claude が Mac から `playlog.jsonl` を読み、行が 1 つ増えたか・`seconds` が制限の長さに近いかを見る。設定できる最短の時間と、5 分に設定できるかも、このとき画面で確かめる。行が増えなければ、設計書 §6 の物差し 3 を「`zukan.json` の更新日」で数えると書き直す。
-- [ ] **Step 2: アップロード**（オーナーに選択式で確認してから）。`scripts/testflight-upload.sh`。`Upload succeeded` を読み、ASC で 1.0 (5) が内部グループ「shinya」に届いたことを Chrome で確かめる。スクリプトの本番モード（API キー）は初めてなので、結果を memory（`testflight-upload-api-key`）に書く。
-- [ ] **Step 3: 引き継ぎ**。オーナーが 1.0 (5) を入れ、**開いて閉じるだけ**（鳥に触らない）。Claude が Mac から読み、最後の行の `build` が `"5"`、`shelf` 4・`tasted` 4、`zukan.json` の `todayNakayoshi` が 41 のままかを確かめる。41 でなければ（ビルド 4 で触って 0 に戻っていた等）、そのまま報告する（直さない）。
-- [ ] **Step 4**: 結果を Issue #5 にコメントで足す（オーナーに選択式で確認してから）。設計書と計画を validating にする。次の読み取りは 12-26 ごろ（設計書 §6）。
+- [ ] **Step 1: アクセスガイドの確かめ（ビルド 4 のままでもできる）**。（2026-12-13 変更: 大人だけの確かめはせず、次に子どもに渡すときに試す。旧の手順は次のとおり）オーナーが、アクセスガイドでシマエナガを開き、**鳥に触らずに**時間制限が切れるまで待つ。Claude が Mac から `playlog.jsonl` を読み、行が 1 つ増えたか・`seconds` が制限の長さに近いかを見る。設定できる最短の時間と、5 分に設定できるかも、このとき画面で確かめる。行が増えなければ、設計書 §6 の物差し 3 を「`zukan.json` の更新日」で数えると書き直す。
+- [x] **Step 2: アップロード**（2026-12-13 08:51 に `Upload succeeded`。ASC の画面は見ていない: Chrome が未ログイン。iPhone に入ったことは記録の `build` "5" で確かめた）。旧の手順: （オーナーに選択式で確認してから）。`scripts/testflight-upload.sh`。`Upload succeeded` を読み、ASC で 1.0 (5) が内部グループ「shinya」に届いたことを Chrome で確かめる。スクリプトの本番モード（API キー）は初めてなので、結果を memory（`testflight-upload-api-key`）に書く。
+- [x] **Step 3: 引き継ぎ**（2026-12-13 09:33 に読んだ。`build` "5"・`shelf` 4・`tasted` 4。進みは 10 点: 12-12 17:54 に子どもがビルド 4 で遊び、41 点が 0 に戻っていた。直していない）。旧の手順: オーナーが 1.0 (5) を入れ、**開いて閉じるだけ**（鳥に触らない）。Claude が Mac から読み、最後の行の `build` が `"5"`、`shelf` 4・`tasted` 4、`zukan.json` の `todayNakayoshi` が 41 のままかを確かめる。41 でなければ（ビルド 4 で触って 0 に戻っていた等）、そのまま報告する（直さない）。
+- [x] **Step 4**（Issue #5 に 12-13 にコメントした。設計書と計画を validating にした）: 結果を Issue #5 にコメントで足す（オーナーに選択式で確認してから）。設計書と計画を validating にする。次の読み取りは 12-26 ごろ（設計書 §6）。
