@@ -18,7 +18,13 @@
 #   - キーが無いときは、Xcode → Settings → Accounts の Apple ID を使う
 #     （この Mac ではログインの 24 分後に壊れていたことがある。2026-12-05）
 #
+#   - Xcode 27 以降（iOS 27 SDK 以降）が入っていること。2027 年 4 月から、それより前の SDK で
+#     作ったビルドは App Store Connect に上げられない（ITMS-90725。1.0 (5) で予告のメール。#23）。
+#     xcode-select の Xcode が古いときは、/Applications の Xcode*.app から SDK のいちばん新しいものを使う
+#
 # 環境変数:
+#   DEVELOPER_DIR  使う Xcode を決めるとき（例: /Applications/Xcode-27.2.app/Contents/Developer）。
+#                  iOS 27 SDK より前なら止まる
 #   WORK  ログと archive を置くディレクトリ（既定: 一時ディレクトリ）
 #   SIM   アプリのテストに使うシミュレータ名（既定: iPhone 17）
 #   ASC_ENV  API キーの設定ファイル（既定: ~/.private_keys/asc-upload.env）
@@ -52,6 +58,34 @@ if [ -f "${ASC_ENV}" ]; then
 else
     echo "署名: Xcode のアカウント（${ASC_ENV} が無いため）"
 fi
+
+# 0.5. Xcode（iOS 27 SDK 以降。#23）
+MIN_SDK_MAJOR=27
+sdk_major() {
+    local v
+    v=$(DEVELOPER_DIR="$1" xcrun --sdk iphoneos --show-sdk-version 2>/dev/null | cut -d. -f1)
+    echo "${v:-0}"
+}
+if [ -n "${DEVELOPER_DIR:-}" ]; then
+    [ "$(sdk_major "$DEVELOPER_DIR")" -ge $MIN_SDK_MAJOR ] \
+        || fail "DEVELOPER_DIR の Xcode の iOS SDK が ${MIN_SDK_MAJOR} より前です: $DEVELOPER_DIR"
+else
+    DEVELOPER_DIR=$(xcode-select -p)
+    if [ "$(sdk_major "$DEVELOPER_DIR")" -lt $MIN_SDK_MAJOR ]; then
+        best=""; best_major=0
+        for app in /Applications/Xcode*.app; do
+            dir="$app/Contents/Developer"
+            [ -d "$dir" ] || continue
+            m=$(sdk_major "$dir")
+            if [ "$m" -gt "$best_major" ]; then best=$dir; best_major=$m; fi
+        done
+        [ "$best_major" -ge $MIN_SDK_MAJOR ] \
+            || fail "iOS ${MIN_SDK_MAJOR} SDK 以降の Xcode が見つかりません（ITMS-90725。Xcode ${MIN_SDK_MAJOR} 以降を入れてください）"
+        DEVELOPER_DIR=$best
+    fi
+fi
+export DEVELOPER_DIR
+echo "Xcode: $(xcodebuild -version | head -1)（iOS SDK $(xcrun --sdk iphoneos --show-sdk-version)、$DEVELOPER_DIR）"
 
 # 1. バージョンとビルド番号
 version=$(grep -m1 'MARKETING_VERSION = ' "$PBX" | sed -E 's/.*= ([^;]+);/\1/')
