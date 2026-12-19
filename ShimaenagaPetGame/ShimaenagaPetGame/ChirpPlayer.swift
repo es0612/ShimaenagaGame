@@ -21,7 +21,8 @@ final class ChirpPlayer {
     private var players: [AVAudioPlayer] = []
 
     init() {
-        try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
+        // .ambient は消音スイッチに従い、ほかのアプリの音とも重ねて鳴る（オーナーの決定 2026-12-19）
+        try? AVAudioSession.sharedInstance().setCategory(.ambient)
         try? AVAudioSession.sharedInstance().setActive(true)
     }
 
