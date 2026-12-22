@@ -81,8 +81,11 @@
 
 | 項目 | 案 | 状態 |
 | --- | --- | --- |
-| プライバシーポリシー | GitHub Pages（`docs/store/privacy-policy.md` を元にページを作る） | 下書きだけ。公開はオーナーの OK の後 |
-| サポート | 同じ GitHub Pages に連絡先のページを置く | 連絡先（メールか GitHub の Issue か）をオーナーが決める |
+| サポート | https://es0612.github.io/ShimaenagaGame/ （`docs/store/site/index.html`） | ページは用意済み。公開はまだ |
+| プライバシーポリシー | https://es0612.github.io/ShimaenagaGame/privacy-policy.html （`docs/store/site/privacy-policy.html`） | 同上。制定日は公開する日を入れる |
+
+- 公開の仕方は、なん畳ぬれる？と同じく `gh-pages` ブランチに `docs/store/site/` の 3 ファイルを置き、GitHub Pages をそのブランチから出す（`main` の `docs/` から出すと、設計書の Markdown まで公開されるため）
+- 連絡先は、おてつだいコイン・なん畳ぬれる？のページと同じ asapapalab@gmail.com にした
 
 ## 9. オーナーが決めたこと（2026-12-19）
 
@@ -94,4 +97,4 @@
 | 申請するビルド | ビルド 5 の観察（12-26 ごろ）の後の版で出す | — |
 | 消音スイッチ | 鳴き声は消音スイッチに従う（`.playback` → `.ambient`） | `ChirpPlayer.swift` |
 
-まだ決まっていないこと: ポリシーとサポートページの連絡先（メールか GitHub の Issue か）。
+連絡先は、ほかのアプリと同じメールアドレスにした（8 章）。
