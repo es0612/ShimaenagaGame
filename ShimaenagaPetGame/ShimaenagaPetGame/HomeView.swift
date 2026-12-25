@@ -37,6 +37,7 @@ struct HomeView: View {
     @State private var friendsX: CGFloat?
 
     // 状態
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var canvas: CGSize = .zero
     @State private var isEating = false
     @State private var isPerforming = false
@@ -55,7 +56,7 @@ struct HomeView: View {
     private let haptic = UIImpactFeedbackGenerator(style: .soft)
 
     private var isBusy: Bool { isEating || isPerforming }
-    private var birdSize: CGFloat { min(canvas.width * 0.5, 220) }
+    private var birdSize: CGFloat { BirdLayout.birdSize(canvas: canvas, isRegularWidth: horizontalSizeClass == .regular) }
     private var groundY: CGFloat { canvas.height * 0.68 }
     private var centerX: CGFloat { canvas.width / 2 }
     private var birdTop: CGFloat { groundY - birdSize }

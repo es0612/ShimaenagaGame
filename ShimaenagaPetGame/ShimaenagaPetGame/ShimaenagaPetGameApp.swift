@@ -12,10 +12,11 @@ import ShimaenagaGameCore
 @main
 struct ShimaenagaPetGameApp: App {
     @State private var model = ZukanModel(
-        store: ZukanStore(
-            fileURL: (try? ZukanStore.defaultFileURL())
-                ?? FileManager.default.temporaryDirectory.appending(path: "zukan.json")
-        )
+        store: ScreenshotSeed.tastedCount().map(ScreenshotSeed.makeStore(tasted:))
+            ?? ZukanStore(
+                fileURL: (try? ZukanStore.defaultFileURL())
+                    ?? FileManager.default.temporaryDirectory.appending(path: "zukan.json")
+            )
     )
 
     @Environment(\.scenePhase) private var scenePhase
@@ -24,9 +25,12 @@ struct ShimaenagaPetGameApp: App {
     /// 今の 1 回が前面になった時刻（遊びの記録の `start`）
     @State private var foregroundStart = Date()
     /// 遊びの記録（Application Support の playlog.jsonl）
+    /// スクリーンショット用の起動（`-screenshotTasted`）では、一時フォルダに書く
     private let playRecordStore = PlayRecordStore(
-        fileURL: (try? PlayRecordStore.defaultFileURL())
-            ?? FileManager.default.temporaryDirectory.appending(path: "playlog.jsonl")
+        fileURL: ScreenshotSeed.tastedCount() == nil
+            ? ((try? PlayRecordStore.defaultFileURL())
+                ?? FileManager.default.temporaryDirectory.appending(path: "playlog.jsonl"))
+            : FileManager.default.temporaryDirectory.appending(path: "screenshot-playlog.jsonl")
     )
 
     var body: some Scene {
