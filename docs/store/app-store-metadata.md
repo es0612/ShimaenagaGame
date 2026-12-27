@@ -81,8 +81,8 @@
 
 | 項目 | 案 | 状態 |
 | --- | --- | --- |
-| サポート | https://es0612.github.io/ShimaenagaGame/ （`docs/store/site/index.html`） | ページは用意済み。公開はまだ |
-| プライバシーポリシー | https://es0612.github.io/ShimaenagaGame/privacy-policy.html （`docs/store/site/privacy-policy.html`） | 同上。制定日は公開する日を入れる |
+| サポート | https://es0612.github.io/ShimaenagaGame/ （`docs/store/site/index.html`） | 2026-12-27 に公開（`gh-pages` ブランチ） |
+| プライバシーポリシー | https://es0612.github.io/ShimaenagaGame/privacy-policy.html （`docs/store/site/privacy-policy.html`） | 同上（制定日 2026-12-27） |
 
 - 公開の仕方は、なん畳ぬれる？と同じく `gh-pages` ブランチに `docs/store/site/` の 3 ファイルを置き、GitHub Pages をそのブランチから出す（`main` の `docs/` から出すと、設計書の Markdown まで公開されるため）
 - 連絡先は、おてつだいコイン・なん畳ぬれる？のページと同じ asapapalab@gmail.com にした
