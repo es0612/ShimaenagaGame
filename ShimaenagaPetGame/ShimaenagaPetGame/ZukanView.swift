@@ -76,8 +76,10 @@ struct ZukanView: View {
         }
     }
 
-    /// 保護者向けの隠し操作。記録のファイルがまだ無いとき（起動直後など）は何も出さない
+    /// 保護者向けの隠し操作。記録のファイルがまだ無いとき（起動直後など）は何も出さない。
+    /// App Store の版では出さない（`Distribution.allowsPlayRecordExport`）
     private func exportPlayRecord() {
+        guard Distribution.allowsPlayRecordExport else { return }
         guard let url = (try? PlayRecordStore.defaultFileURL()).flatMap({ PlayRecordStore(fileURL: $0).exportURL() }) else { return }
         PlayLog.zukan("export")
         exportURL = url
